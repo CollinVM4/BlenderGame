@@ -27,8 +27,7 @@ local function startRefill(pedestal: BasePart, state: Stock, now: number)
     disconnectStock(state)
     state.Item = nil
     pedestal:SetAttribute("StockIngredientId", nil)
-    state.RespawnAt = now + state.Seconds
-    state.Display:SetAttribute("RespawnAt", state.RespawnAt)
+    state.RespawnAt = SpawnDisplay.StartCooldown(state.Display, now, state.Seconds)
 end
 
 function MarketService.Init(services)

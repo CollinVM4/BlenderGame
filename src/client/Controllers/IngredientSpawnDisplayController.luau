@@ -1,11 +1,16 @@
 --!strict
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
+local Shared = game:GetService("ReplicatedStorage").Shared
+local BillboardStyle = require(Shared.WorldBillboardStyle)
+local RipenessStyle = require(Shared.Constants.RipenessPresentation)
+local RadialProgress = require(script.Parent.Parent.UI.RadialProgress)
 local Style = require(script.Parent.Parent.UI.IngredientPickupPromptStyle)
 
 local Controller = {}
 local TAG = "IngredientSpawnDisplay"
-local MAX_DISTANCE = 60
+local COUNTDOWN_DISTANCE = 240
+local AURA_DISTANCE = 60
 
 local function createDisplay(anchor: Attachment, marker: BasePart): ((Vector3?, number) -> (), () -> ())
     local rarity = anchor:GetAttribute("Rarity")
@@ -16,30 +21,39 @@ local function createDisplay(anchor: Attachment, marker: BasePart): ((Vector3?, 
     local countdown = Instance.new("BillboardGui")
     countdown.Name = "RespawnCountdown"
     countdown.Adornee = anchor
-    countdown.Size = UDim2.fromOffset(64, 32)
+    BillboardStyle.ApplyBillboard(countdown, {
+        PixelSize = Vector2.new(64, 46),
+        MaxDistance = COUNTDOWN_DISTANCE,
+        AlwaysOnTop = false,
+    })
     countdown.StudsOffsetWorldSpace = Vector3.yAxis * (anchor:GetAttribute("CountdownHeight") :: number)
-    countdown.MaxDistance = MAX_DISTANCE
     countdown.Enabled = false
-    countdown.Parent = anchor
 
     local label = Instance.new("TextLabel")
-    label.Size = UDim2.fromScale(1, 1)
-    label.BackgroundColor3 = Color3.fromRGB(24, 22, 30)
-    label.BackgroundTransparency = 0.15
+    label.Name = "Seconds"
+    BillboardStyle.ApplyText(label, { TextSize = 26, TextScaled = false })
+    label.Size = UDim2.new(1, 0, 0, 30)
     label.Font = Enum.Font.FredokaOne
-    label.TextColor3 = Color3.new(1, 1, 1)
-    label.TextSize = 22
+    label.TextWrapped = false
+    label.Text = ""
+    label.TextStrokeTransparency = 1
     label.Parent = countdown
 
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 9)
-    corner.Parent = label
+    local outline = Instance.new("UIStroke")
+    outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    outline.Color = Color3.new(0, 0, 0)
+    outline.Thickness = 2
+    outline.Parent = label
 
-    local border = Instance.new("UIStroke")
-    border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    border.Color = color
-    border.Transparency = 0.25
-    border.Parent = label
+    local ticker = Instance.new("Frame")
+    ticker.Name = "RespawnTicker"
+    ticker.AnchorPoint = Vector2.new(0.5, 0)
+    ticker.Position = UDim2.new(0.5, 0, 0, 30)
+    ticker.Size = UDim2.fromOffset(16, 16)
+    ticker.BackgroundTransparency = 1
+    ticker.Parent = countdown
+    local progress = RadialProgress.Create(ticker, RipenessStyle.IndicatorGold, Color3.fromRGB(58, 68, 62))
+    countdown.Parent = anchor
 
     local ring = Instance.new("CylinderHandleAdornment")
     ring.Adornee = marker
@@ -73,10 +87,10 @@ local function createDisplay(anchor: Attachment, marker: BasePart): ((Vector3?, 
     sparkles.Parent = anchor
 
     local function update(cameraPosition: Vector3?, now: number)
-        local near = cameraPosition ~= nil and (cameraPosition - anchor.WorldPosition).Magnitude <= MAX_DISTANCE
+        local distance = if cameraPosition then (cameraPosition - anchor.WorldPosition).Magnitude else math.huge
         local deadline = anchor:GetAttribute("RespawnAt")
         local coolingDown = typeof(deadline) == "number"
-        local stocked = near and not coolingDown
+        local stocked = distance <= AURA_DISTANCE and not coolingDown
         if sparkles.Enabled ~= stocked then
             sparkles.Enabled = stocked
             if not stocked then
@@ -85,14 +99,21 @@ local function createDisplay(anchor: Attachment, marker: BasePart): ((Vector3?, 
             ring.Visible = stocked
             shine.Enabled = stocked
         end
-        if near and typeof(deadline) == "number" then
-            local seconds = math.max(0, math.ceil(deadline - now))
-            local text = ("%ds"):format(seconds)
+        if distance <= COUNTDOWN_DISTANCE and typeof(deadline) == "number" and deadline > 0 then
+            local remaining = math.max(0, deadline - now)
+            local text = tostring(math.ceil(remaining))
             if label.Text ~= text then
                 label.Text = text
             end
+            local duration = anchor:GetAttribute("RespawnDuration")
+            ticker.Visible = typeof(duration) == "number" and duration > 0
+            if typeof(duration) == "number" and duration > 0 then
+                RadialProgress.SetProgress(progress, 1 - remaining / duration)
+            end
+            countdown.Enabled = true
+        else
+            countdown.Enabled = false
         end
-        countdown.Enabled = near and coolingDown
     end
 
     return update,

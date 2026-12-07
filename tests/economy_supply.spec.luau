@@ -25,6 +25,7 @@ for _, sample in { { "Blueberry", 3 }, { "Pear", 12 }, { "Crab", 40 }, { "Melon"
     inventory.ClearHeld(owner)
     local display = pedestal:FindFirstChild("IngredientSpawnDisplay")
     check(display:GetAttribute("RespawnAt") == now + sample[2], "market publishes its refill deadline")
+    check(display:GetAttribute("RespawnDuration") == sample[2], "market publishes the full radial fill duration")
     now += sample[2] - 0.01
     market.Step()
     check(pedestal:GetAttribute("StockIngredientId") == nil, "pedestal cannot refill early")
@@ -93,6 +94,8 @@ check(
 )
 event:Destroy()
 check(timers[#timers].Seconds >= 240 and timers[#timers].Seconds <= 360, "announced cadence retains authored range")
+local display = station:FindFirstChild("IngredientSpawnDisplay")
+check(display:GetAttribute("RespawnDuration") == timers[#timers].Seconds, "radial uses the sampled event cooldown")
 timers[#timers].Run()
 check(announces == 2, "announced refill still publishes output callback")
 cleanup()

@@ -74,7 +74,7 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
         end
         local function scheduleRespawn(spawnItem: () -> ())
             local seconds = minSeconds + math.random() * (maxSeconds - minSeconds)
-            display:SetAttribute("RespawnAt", workspace:GetServerTimeNow() + seconds)
+            SpawnDisplay.StartCooldown(display, workspace:GetServerTimeNow(), seconds)
             pending = task.delay(seconds, spawnItem)
         end
         local function spawnItem()
