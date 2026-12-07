@@ -1,4 +1,5 @@
 --!strict
+local SpawnDisplay = require(script.Parent.Parent.Services.IngredientSpawnDisplay)
 local WorldUtil = require(script.Parent.Parent.Services.WorldUtil)
 local Economy = require(game:GetService("ReplicatedStorage").Shared.Constants.Economy)
 local IngredientSpawn = {}
@@ -21,14 +22,14 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
             return nil
         end
         local id = station:GetAttribute("IngredientId")
-        if typeof(id) ~= "string" or not services.IngredientService.GetDefinition(id) then
+        local definition = if typeof(id) == "string" then services.IngredientService.GetDefinition(id) else nil
+        if typeof(id) ~= "string" or not definition then
             warn("[IngredientSpawn] Set a valid IngredientId: " .. station:GetFullName())
             return nil
         end
         local minSeconds: number
         local maxSeconds: number
         if tag == "IngredientSpawn" then
-            local definition = services.IngredientService.GetDefinition(id)
             local seconds = Economy.SpecialRefillSeconds[id] or Economy.RefillSeconds[definition.JumpLocation]
             minSeconds, maxSeconds = seconds, seconds
         else
@@ -61,6 +62,7 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
 
         bound[station] = true
         local stopped = false
+        local display = SpawnDisplay.Create(station, definition.Rarity, Vector3.new(0, station.Size.Y / 2 + 3, 0))
         local active: Instance? = nil
         local pending: thread? = nil
         local itemConnections: { RBXScriptConnection } = {}
@@ -69,6 +71,11 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
                 connection:Disconnect()
             end
             table.clear(itemConnections)
+        end
+        local function scheduleRespawn(spawnItem: () -> ())
+            local seconds = minSeconds + math.random() * (maxSeconds - minSeconds)
+            display:SetAttribute("RespawnAt", workspace:GetServerTimeNow() + seconds)
+            pending = task.delay(seconds, spawnItem)
         end
         local function spawnItem()
             pending = nil
@@ -83,12 +90,14 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
                 FreezeUntilPickup = station:GetAttribute("FreezeSpawnedItem") == true,
             })
             if not item then
+                scheduleRespawn(spawnItem)
                 return
             end
             if services.AnnouncementService then
                 services.AnnouncementService.TrackSpawn(item, id)
             end
             active = item
+            display:SetAttribute("RespawnAt", nil)
             local function removed(destroying: boolean)
                 if stopped or active ~= item then
                     return
@@ -99,7 +108,7 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
                 if not destroying then
                     item:Destroy()
                 end
-                pending = task.delay(minSeconds + math.random() * (maxSeconds - minSeconds), spawnItem)
+                scheduleRespawn(spawnItem)
             end
             table.insert(
                 itemConnections,
@@ -126,6 +135,7 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
             end
             stopped = true
             bound[station] = nil
+            display:Destroy()
             if pending then
                 task.cancel(pending)
                 pending = nil

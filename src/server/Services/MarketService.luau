@@ -1,11 +1,36 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Economy = require(Shared.Constants.Economy)
+local SpawnDisplay = require(script.Parent.IngredientSpawnDisplay)
 local WorldUtil = require(script.Parent.WorldUtil)
 local MarketService = {}
 local CollectionService = game:GetService("CollectionService")
 local deps: any
-local pedestals: { [BasePart]: { Item: Instance?, RespawnAt: number, Id: string, Seconds: number } } = {}
+type Stock = {
+    Item: Instance?,
+    RespawnAt: number,
+    Id: string,
+    Seconds: number,
+    Display: Attachment,
+    Destroying: RBXScriptConnection?,
+}
+local pedestals: { [BasePart]: Stock } = {}
+
+local function disconnectStock(state: Stock)
+    if state.Destroying then
+        state.Destroying:Disconnect()
+        state.Destroying = nil
+    end
+end
+
+local function startRefill(pedestal: BasePart, state: Stock, now: number)
+    disconnectStock(state)
+    state.Item = nil
+    pedestal:SetAttribute("StockIngredientId", nil)
+    state.RespawnAt = now + state.Seconds
+    state.Display:SetAttribute("RespawnAt", state.RespawnAt)
+end
+
 function MarketService.Init(services)
     deps = services
 end
@@ -25,26 +50,30 @@ function MarketService.Register(pedestal: BasePart)
         end
         local definition = deps.IngredientService.GetDefinition(id)
         local seconds = Economy.SpecialRefillSeconds[id] or Economy.RefillSeconds[definition.JumpLocation]
-        pedestals[pedestal] = { Item = nil, RespawnAt = 0, Id = id, Seconds = seconds :: number }
+        local display = SpawnDisplay.Create(pedestal, definition.Rarity, Vector3.new(0, pedestal.Size.Y / 2 + 1, 0))
+        pedestals[pedestal] = { Item = nil, RespawnAt = 0, Id = id, Seconds = seconds :: number, Display = display }
     end
 end
 function MarketService.Unregister(pedestal: BasePart)
     local state = pedestals[pedestal]
     pedestals[pedestal] = nil
     pedestal:SetAttribute("StockIngredientId", nil)
-    if state and state.Item then
-        state.Item:Destroy()
+    if state then
+        disconnectStock(state)
+        state.Display:Destroy()
+        if state.Item then
+            state.Item:Destroy()
+        end
     end
 end
 function MarketService.Step()
-    local now = os.clock()
+    local now = workspace:GetServerTimeNow()
     for pedestal, state in pedestals do
         if state.Item and not deps.IngredientService.GetRecord(state.Item) then
             -- Retire stock moved out of Workspace before allowing a replacement.
-            state.Item:Destroy()
-            state.Item = nil
-            state.RespawnAt = now + state.Seconds
-            pedestal:SetAttribute("StockIngredientId", nil)
+            local retired = state.Item
+            startRefill(pedestal, state, now)
+            retired:Destroy()
         end
         if pedestal:IsDescendantOf(workspace) and not state.Item and now >= state.RespawnAt then
             local id = state.Id
@@ -55,10 +84,17 @@ function MarketService.Step()
                 true,
                 { Origin = "Market" }
             )
-            if state.Item then
+            local item = state.Item
+            if item then
+                state.Destroying = item.Destroying:Connect(function()
+                    if state.Item == item then
+                        startRefill(pedestal, state, workspace:GetServerTimeNow())
+                    end
+                end)
+                state.Display:SetAttribute("RespawnAt", nil)
                 pedestal:SetAttribute("StockIngredientId", id)
             else
-                state.RespawnAt = now + state.Seconds
+                startRefill(pedestal, state, now)
             end
         end
     end
@@ -71,9 +107,9 @@ function MarketService.Claim(player: Player, pedestal: BasePart): boolean
     if not deps.InventoryService.CarryWorldItem(player, state.Item) then
         return false
     end
-    state.Item = nil
-    state.RespawnAt = os.clock() + state.Seconds
-    pedestal:SetAttribute("StockIngredientId", nil)
+    if state.Item then
+        startRefill(pedestal, state, workspace:GetServerTimeNow())
+    end
     return true
 end
 -- Server-only drop boundary for future ant defeat handlers.
