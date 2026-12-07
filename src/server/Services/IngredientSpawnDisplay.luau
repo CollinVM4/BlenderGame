@@ -24,4 +24,11 @@ function IngredientSpawnDisplay.Create(marker: BasePart, rarity: string?, spawnO
     return display
 end
 
+function IngredientSpawnDisplay.StartCooldown(display: Attachment, now: number, duration: number): number
+    local deadline = now + duration
+    display:SetAttribute("RespawnDuration", duration)
+    display:SetAttribute("RespawnAt", deadline)
+    return deadline
+end
+
 return IngredientSpawnDisplay

@@ -43,6 +43,7 @@ for _, sample in cadences do
     setup(market.Claim(owner, pedestal), "first market claim")
     local firstDeadline = now + sample[2]
     check(left:GetAttribute("RespawnAt") == firstDeadline, "first market slot publishes its refill deadline")
+    check(left:GetAttribute("RespawnDuration") == sample[2], "market publishes the full radial fill duration")
     check(
         right:GetAttribute("RespawnAt") == nil and pedestal:GetAttribute("StockIngredientId") == sample[1],
         "taking one market pickup leaves the other in stock"
@@ -156,6 +157,11 @@ check(
 firstEvent:Destroy()
 local firstEventTimer = timers[#timers]
 check(firstEventTimer.Seconds >= 240 and firstEventTimer.Seconds <= 360, "announced cadence retains authored range")
+local firstEventDisplay = displays(station)
+check(
+    firstEventDisplay:GetAttribute("RespawnDuration") == firstEventTimer.Seconds,
+    "radial uses the sampled event cooldown"
+)
 firstEventTimer.Run()
 check(announces == 1 and #spawned == before + 3, "restocking a partially stocked station stays quiet")
 spawned[#spawned]:Destroy()

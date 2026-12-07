@@ -27,8 +27,7 @@ end
 local function startRefill(pedestal: BasePart, state: Stock, slot: Slot, now: number)
     disconnectStock(slot)
     slot.Item = nil
-    slot.RespawnAt = now + state.Seconds
-    slot.Display:SetAttribute("RespawnAt", slot.RespawnAt)
+    slot.RespawnAt = SpawnDisplay.StartCooldown(slot.Display, now, state.Seconds)
     for _, other in state.Slots do
         if other.Item then
             return
