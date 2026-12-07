@@ -41,6 +41,7 @@ return {
     SlapCooldown = 0.8,
     SlapRange = 8,
     StunSeconds = 0.5,
+    WorldSpawnSlots = 2,
     RefillSeconds = { [0] = 3, [1] = 12, [2] = 40, [3] = 90 },
     -- Placeholder: replace with the intended secret-pedestal cadence during Studio tuning.
     SpecialRefillSeconds = { Gummy_Bear = 300 } :: { [string]: number },

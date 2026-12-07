@@ -1,6 +1,6 @@
 -- Refill and producer provenance through the real server spawn boundaries.
-local economy = loadModule("Economy")
 local owner = player(2)
+local follower = player(2)
 local spawned = {}
 local spawnService = table.clone(ingredients)
 spawnService.Spawn = function(...)
@@ -16,22 +16,58 @@ local function marker(id)
     object:SetAttribute("RespawnSeconds", 9876) -- Retired ordinary marker override.
     return object
 end
-for _, sample in { { "Blueberry", 3 }, { "Pear", 12 }, { "Crab", 40 }, { "Melon", 90 }, { "Gummy_Bear", 300 } } do
+local function displays(markerPart)
+    local left, right
+    for _, child in markerPart:GetChildren() do
+        if child.Name == "IngredientSpawnDisplay" then
+            if child.Position.X < 0 then
+                left = child
+            else
+                right = child
+            end
+        end
+    end
+    setup(left and right, "separate stock display positions")
+    return left, right
+end
+local cadences = { { "Blueberry", 3 }, { "Pear", 12 }, { "Crab", 40 }, { "Melon", 90 }, { "Gummy_Bear", 300 } }
+for _, sample in cadences do
     local pedestal = marker(sample[1])
+    local before = #spawned
     market.Register(pedestal)
     market.Step()
-    check(ingredients.GetRecord(spawned[#spawned]).Item.Origin == "Market", "market stock opts into premium provenance")
-    setup(market.Claim(owner, pedestal), "claim pedestal stock")
+    local first, second = spawned[before + 1], spawned[before + 2]
+    local left, right = displays(pedestal)
+    check(#spawned == before + 2, "market stocks two pickups immediately")
+    check(ingredients.GetRecord(first).Item.Origin == "Market", "market stock opts into premium provenance")
+    setup(market.Claim(owner, pedestal), "first market claim")
+    local firstDeadline = now + sample[2]
+    check(left:GetAttribute("RespawnAt") == firstDeadline, "first market slot publishes its refill deadline")
+    check(
+        right:GetAttribute("RespawnAt") == nil and pedestal:GetAttribute("StockIngredientId") == sample[1],
+        "taking one market pickup leaves the other in stock"
+    )
+    now += 1
+    setup(inventory.CarryWorldItem(follower, second), "follower takes remaining market pickup")
+    check(not market.Claim(owner, pedestal), "market cannot grant a third pickup")
+    local secondDeadline = now + sample[2]
+    check(right:GetAttribute("RespawnAt") == secondDeadline, "second market slot starts its own cooldown")
     inventory.ClearHeld(owner)
-    local display = pedestal:FindFirstChild("IngredientSpawnDisplay")
-    check(display:GetAttribute("RespawnAt") == now + sample[2], "market publishes its refill deadline")
-    now += sample[2] - 0.01
+    inventory.ClearHeld(follower)
+    now = firstDeadline - 0.01
     market.Step()
-    check(pedestal:GetAttribute("StockIngredientId") == nil, "pedestal cannot refill early")
-    now += 0.02
+    check(pedestal:GetAttribute("StockIngredientId") == nil, "market cannot refill early")
+    now = firstDeadline
     market.Step()
-    check(pedestal:GetAttribute("StockIngredientId") == sample[1], "pedestal refills at shared tier or special cadence")
-    check(display:GetAttribute("RespawnAt") == nil, "market clears deadline when stock returns")
+    check(
+        #spawned == before + 3
+            and left:GetAttribute("RespawnAt") == nil
+            and right:GetAttribute("RespawnAt") == secondDeadline,
+        "first slot refills while second is cooling down"
+    )
+    now = secondDeadline
+    market.Step()
+    check(#spawned == before + 4 and right:GetAttribute("RespawnAt") == nil, "second slot refills on its own deadline")
     market.Unregister(pedestal)
 end
 local drop = market.SpawnDrop(frame(), "Melon")
@@ -65,17 +101,42 @@ setfenv(
 )
 local component = chunk()
 component.Init({ IngredientService = spawnService })
-for _, sample in { { "Blueberry", 3 }, { "Pear", 12 }, { "Crab", 40 }, { "Melon", 90 }, { "Gummy_Bear", 300 } } do
+for _, sample in cadences do
     local station = marker(sample[1])
+    local before = #spawned
     local cleanup = attachments.IngredientSpawn(station)
-    local object = spawned[#spawned]
-    check(ingredients.GetRecord(object).Item.Origin == "Market", "ordinary marker creates Market unit")
-    object:Destroy()
-    check(timers[#timers].Seconds == sample[2], "live world marker uses shared refill and secret exemption")
-    local display = station:FindFirstChild("IngredientSpawnDisplay")
-    check(display:GetAttribute("RespawnAt") == now + sample[2], "world marker publishes the scheduled deadline")
-    timers[#timers].Run()
-    check(display:GetAttribute("RespawnAt") == nil, "world marker clears deadline when stock returns")
+    local first, second = spawned[before + 1], spawned[before + 2]
+    local left, right = displays(station)
+    check(#spawned == before + 2, "ordinary marker stocks two pickups immediately")
+    check(first:GetPivot().Position.X < second:GetPivot().Position.X, "ordinary pickups have distinct positions")
+    check(ingredients.GetRecord(first).Item.Origin == "Market", "ordinary marker creates Market unit")
+    setup(inventory.CarryWorldItem(owner, first), "first world pickup")
+    local firstTimer = timers[#timers]
+    local firstDeadline = now + sample[2]
+    check(firstTimer.Seconds == sample[2], "live world marker uses shared refill and secret exemption")
+    check(
+        left:GetAttribute("RespawnAt") == firstDeadline and right:GetAttribute("RespawnAt") == nil,
+        "taking one world pickup starts only its own cooldown"
+    )
+    now += 1
+    check(not inventory.CarryWorldItem(follower, first), "consumed pickup cannot be claimed again")
+    setup(inventory.CarryWorldItem(follower, second), "follower takes remaining world pickup")
+    local secondTimer = timers[#timers]
+    local secondDeadline = now + sample[2]
+    check(right:GetAttribute("RespawnAt") == secondDeadline, "second world slot publishes its own deadline")
+    inventory.ClearHeld(owner)
+    inventory.ClearHeld(follower)
+    now = firstDeadline
+    firstTimer.Run()
+    check(
+        #spawned == before + 3
+            and left:GetAttribute("RespawnAt") == nil
+            and right:GetAttribute("RespawnAt") == secondDeadline,
+        "first world refill neither restocks nor resets the second slot"
+    )
+    now = secondDeadline
+    secondTimer.Run()
+    check(#spawned == before + 4 and right:GetAttribute("RespawnAt") == nil, "second world slot refills independently")
     cleanup()
 end
 local announces = 0
@@ -85,17 +146,25 @@ end)
 local station = marker("Dragon_Fruit")
 station:SetAttribute("MinRespawnSeconds", 240)
 station:SetAttribute("MaxRespawnSeconds", 360)
+local before = #spawned
 local cleanup = attachments.AnnouncedIngredientSpawn(station)
-local event = spawned[#spawned]
+local firstEvent, secondEvent = spawned[before + 1], spawned[before + 2]
 check(
-    ingredients.GetRecord(event).Item.Origin == "Event" and announces == 1,
-    "announced output records Event provenance"
+    #spawned == before + 2 and ingredients.GetRecord(firstEvent).Item.Origin == "Event" and announces == 1,
+    "both Event pickups stock with a single station announcement"
 )
-event:Destroy()
-check(timers[#timers].Seconds >= 240 and timers[#timers].Seconds <= 360, "announced cadence retains authored range")
+firstEvent:Destroy()
+local firstEventTimer = timers[#timers]
+check(firstEventTimer.Seconds >= 240 and firstEventTimer.Seconds <= 360, "announced cadence retains authored range")
+firstEventTimer.Run()
+check(announces == 1 and #spawned == before + 3, "restocking a partially stocked station stays quiet")
+spawned[#spawned]:Destroy()
+local pendingEventTimer = timers[#timers]
+secondEvent:Destroy()
 timers[#timers].Run()
-check(announces == 2, "announced refill still publishes output callback")
+check(announces == 2, "announced station publishes when it becomes available again")
 cleanup()
+check(pendingEventTimer.Cancelled, "removing a station cancels its empty slot's timer")
 local output = loadModule("MuncherOutput")
 output.Placement = function()
     return frame(), vec(0, 0, 0)
