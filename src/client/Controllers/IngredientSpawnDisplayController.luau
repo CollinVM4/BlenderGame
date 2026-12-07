@@ -5,19 +5,12 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local BillboardStyle = require(Shared.WorldBillboardStyle)
 local RipenessStyle = require(Shared.Constants.RipenessPresentation)
 local RadialProgress = require(script.Parent.Parent.UI.RadialProgress)
-local Style = require(script.Parent.Parent.UI.IngredientPickupPromptStyle)
 
 local Controller = {}
 local TAG = "IngredientSpawnDisplay"
 local COUNTDOWN_DISTANCE = 240
-local AURA_DISTANCE = 60
 
-local function createDisplay(anchor: Attachment, marker: BasePart): ((Vector3?, number) -> (), () -> ())
-    local rarity = anchor:GetAttribute("Rarity")
-    local palette = (Style.RarityStyles :: any)[rarity] or Style.RarityStyles.Common
-    local color = palette.TextColor
-    local radius = math.clamp(math.min(marker.Size.X, marker.Size.Z) * 0.3, 0.65, 1.3)
-
+local function createDisplay(anchor: Attachment): ((Vector3?, number) -> (), () -> ())
     local countdown = Instance.new("BillboardGui")
     countdown.Name = "RespawnCountdown"
     countdown.Adornee = anchor
@@ -26,7 +19,6 @@ local function createDisplay(anchor: Attachment, marker: BasePart): ((Vector3?, 
         MaxDistance = COUNTDOWN_DISTANCE,
         AlwaysOnTop = false,
     })
-    countdown.StudsOffsetWorldSpace = Vector3.yAxis * (anchor:GetAttribute("CountdownHeight") :: number)
     countdown.Enabled = false
 
     local label = Instance.new("TextLabel")
@@ -55,50 +47,9 @@ local function createDisplay(anchor: Attachment, marker: BasePart): ((Vector3?, 
     local progress = RadialProgress.Create(ticker, RipenessStyle.IndicatorGold, Color3.fromRGB(58, 68, 62))
     countdown.Parent = anchor
 
-    local ring = Instance.new("CylinderHandleAdornment")
-    ring.Adornee = marker
-    ring.CFrame = anchor.CFrame * CFrame.Angles(math.pi / 2, 0, 0)
-    ring.Radius = radius
-    ring.InnerRadius = radius * 0.81
-    ring.Height = 0.055
-    ring.Color3 = color
-    ring.Transparency = 0.25
-    ring.Visible = false
-    ring.Parent = anchor
-
-    local shine = Instance.new("PointLight")
-    shine.Color = color
-    shine.Brightness = 0.55
-    shine.Range = 6
-    shine.Enabled = false
-    shine.Parent = anchor
-
-    local sparkles = Instance.new("ParticleEmitter")
-    sparkles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-    sparkles.Color = ColorSequence.new(color)
-    sparkles.LightEmission = 0.8
-    sparkles.Size = NumberSequence.new(0.16)
-    sparkles.Transparency = NumberSequence.new(0.15, 1)
-    sparkles.Lifetime = NumberRange.new(0.55, 0.9)
-    sparkles.Speed = NumberRange.new(2.2, 3.3)
-    sparkles.SpreadAngle = Vector2.new(24, 24)
-    sparkles.Rate = 5
-    sparkles.Enabled = false
-    sparkles.Parent = anchor
-
     local function update(cameraPosition: Vector3?, now: number)
         local distance = if cameraPosition then (cameraPosition - anchor.WorldPosition).Magnitude else math.huge
         local deadline = anchor:GetAttribute("RespawnAt")
-        local coolingDown = typeof(deadline) == "number"
-        local stocked = distance <= AURA_DISTANCE and not coolingDown
-        if sparkles.Enabled ~= stocked then
-            sparkles.Enabled = stocked
-            if not stocked then
-                sparkles:Clear()
-            end
-            ring.Visible = stocked
-            shine.Enabled = stocked
-        end
         if distance <= COUNTDOWN_DISTANCE and typeof(deadline) == "number" and deadline > 0 then
             local remaining = math.max(0, deadline - now)
             local text = tostring(math.ceil(remaining))
@@ -116,13 +67,9 @@ local function createDisplay(anchor: Attachment, marker: BasePart): ((Vector3?, 
         end
     end
 
-    return update,
-        function()
-            countdown:Destroy()
-            ring:Destroy()
-            shine:Destroy()
-            sparkles:Destroy()
-        end
+    return update, function()
+        countdown:Destroy()
+    end
 end
 
 function Controller.Init()
@@ -132,7 +79,7 @@ function Controller.Init()
         if displays[instance] or not instance:IsA("Attachment") or not marker or not marker:IsA("BasePart") then
             return
         end
-        local update, cleanup = createDisplay(instance, marker)
+        local update, cleanup = createDisplay(instance)
         displays[instance] = { Update = update, Cleanup = cleanup }
     end
 

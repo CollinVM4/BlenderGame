@@ -120,7 +120,7 @@ market.Step()
 setup(pedestal:GetAttribute("StockIngredientId") == "Banana", "market has stock")
 advance(start + 1080)
 market.Step()
-check(pedestal:GetAttribute("StockIngredientId") == nil, "sweep releases market stock")
+check(pedestal:GetAttribute("StockIngredientId") == "Banana", "market reserve restocks after the sweep")
 advance(now + 12)
 market.Step()
 check(pedestal:GetAttribute("StockIngredientId") == "Banana", "market replenishes on its existing cooldown")
@@ -161,8 +161,10 @@ attach(marker)
 local previous = stationItem
 advance(start + 1440)
 check(previous.Parent == nil, "frozen untouched station stock participates in sweep")
+check(stationItem ~= previous and ingredients.GetRecord(stationItem), "world reserve restocks after the sweep")
+local reserveItem = stationItem
 advance(start + 1440 + loadModule("Economy").RefillSeconds[ingredients.GetDefinition("Dragon_Fruit").JumpLocation])
 check(
-    stationItem ~= previous and ingredients.GetRecord(stationItem),
-    "station respawns registered stock on existing cooldown"
+    stationItem == reserveItem and ingredients.GetRecord(reserveItem),
+    "a recovered charge leaves the visible reserve pickup in place"
 )

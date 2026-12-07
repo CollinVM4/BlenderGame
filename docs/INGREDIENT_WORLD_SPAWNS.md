@@ -2,16 +2,14 @@
 
 Ordinary pedestal timers come from `Economy.RefillSeconds` and `Economy.SpecialRefillSeconds`. See the [economy redesign](ECONOMY_REDESIGN.md) for the tier values. Announced spawn timing remains authored.
 
-`IngredientSpawn`, `AnnouncedIngredientSpawn`, and legacy `MarketPedestal` fixtures
-each start with two pickups of their configured ingredient. Taking a pickup starts
-its slot's own timer. Players see the remaining seconds at the empty position and
-a rarity-colored aura at each stocked position.
+Each `IngredientSpawn`, `AnnouncedIngredientSpawn`, and legacy `MarketPedestal`
+shows one pickup at its original authored spawn transform. The marker starts with
+one reserve charge. When the first pickup is removed, the reserve fills the same
+spot on the next scheduler turn. Each removal starts an independent cooldown.
+When both charges are recharging, the countdown shows the earliest refill. The
+other charge can recover while a pickup is already on display.
 
-The two positions are centered along the wider local X or Z axis of the marker,
-3.5 to 5 studs apart. Existing markers use these positions automatically.
-Check that both have floor support and clearance for the authored ingredient
-model, especially on narrow platforms. The Edit-mode preview still shows the
-center pivot.
+Existing Studio markers and the Edit-mode preview use the same placement.
 
 ## Architecture and migration
 
@@ -43,13 +41,13 @@ and apply `IngredientSpawn` to its part. Do not apply multiple spawn tags to one
 marker. Duplicate normal/rare bindings and directly tagged market/marker overlap
 are guarded, but a separately tagged Model and child remain distinct fixtures.
 
-`IngredientSpawn.Bind` shares the per-slot lifecycle between normal and
+`IngredientSpawn.Bind` shares the single-world-item lifecycle between normal and
 announced markers. The rare adapter creates a server-output-only RemoteEvent at
 `ReplicatedStorage.Shared.Events.RareIngredientSpawned`. It broadcasts the explicit
-ID, definition DisplayName, Type, and marker LocationName when an empty station gets stock.
+ID, definition DisplayName, Type, and marker LocationName on initial spawn and after a timed refill.
 The client controller shows an eight-second banner; a newer message replaces it.
 There is no inbound event handler, inventory grant, blender grant, or event scheduler.
-Active stock and refill decisions stay on the server. Each slot replicates its deadline for the countdown display.
+Active stock and refill decisions stay on the server. An empty station replicates its next deadline for the countdown display.
 
 ## Ingredient assets in Studio
 
@@ -119,8 +117,8 @@ this refactor adds no jump progression or island geometry.
 A valid positive finite min/max pair overrides RespawnSeconds for rare markers
 only. Missing/invalid fixed delay defaults to 5, so configure rare cooldowns
 explicitly. No Rarity check overrides the explicit ID; designers choose the rare
-ingredient. Both slots fill when the marker binds. An announcement goes out when an
-empty station gets its first pickup. Announcements go to connected listeners. Normal marker respawns never send this event.
+ingredient. The first pickup spawns when the marker binds. The initial spawn and a
+refill after both charges were depleted announce to connected listeners. Normal marker respawns never send this event.
 
 There is one active spawned item per marker. Moving it within Workspace does not
 refill the marker. Pickup consumes that registered instance and creates the existing
