@@ -285,6 +285,7 @@ sources["BlendVFXTests"] = (ROOT / "tests/blend_vfx.spec.luau").read_text(encodi
 sources["InteractionPromptPresentation"] = (ROOT / "src/client/UI/InteractionPromptPresentation.luau").read_text(encoding="utf-8")
 sources["MobilePromptDebug"] = (ROOT / "src/shared/MobilePromptDebug.luau").read_text(encoding="utf-8")
 sources["MobilePromptTouchTargets"] = (ROOT / "src/client/UI/MobilePromptTouchTargets.luau").read_text(encoding="utf-8")
+sources["IngredientSpawnDisplayController"] = (ROOT / "src/client/Controllers/IngredientSpawnDisplayController.luau").read_text(encoding="utf-8")
 sources["IngredientRespawnTimerOrigin"] = (ROOT / "src/shared/IngredientRespawnTimerOrigin.luau").read_text(encoding="utf-8")
 sources["WorldBillboardStyle"] = (ROOT / "src/shared/WorldBillboardStyle.luau").read_text(encoding="utf-8")
 sources["Types"] = (ROOT / "src/shared/Types.luau").read_text(encoding="utf-8")
