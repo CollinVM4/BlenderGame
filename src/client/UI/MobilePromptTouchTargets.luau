@@ -14,11 +14,7 @@ function Targets.Register(
     begin: (InputObject) -> (),
     available: (() -> boolean)?
 ): () -> ()
-    Debug.Log(
-        prompt,
-        "REGISTERED",
-        "native input quad (studs) " .. tostring(gui.Size.X.Scale) .. "x" .. tostring(gui.Size.Y.Scale)
-    )
+    Debug.Log(prompt, "REGISTERED", "native input quad " .. tostring(gui.Size))
     local registered = true
     local connection = button.InputBegan:Connect(function(input)
         Debug.Log(

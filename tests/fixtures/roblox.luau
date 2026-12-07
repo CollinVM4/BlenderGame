@@ -552,6 +552,7 @@ local env = setmetatable({
         end,
     },
     Enum = {
+        ApplyStrokeMode = { Contextual = "Contextual" },
         PositionAlignmentMode = { OneAttachment = "OneAttachment" },
         OrientationAlignmentMode = { OneAttachment = "OneAttachment" },
         PathStatus = { Success = "Success", NoPath = "NoPath" },

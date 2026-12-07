@@ -8,7 +8,9 @@ Add an Attachment named `RespawnTimerAttachment` directly under the spawn marker
 BasePart and move it to where the countdown should appear. For a tagged MarketPedestal
 Model, add it to the BasePart used as the pedestal. Without an attachment, the timer
 appears three studs above the marker's highest point in world space, even when
-the marker is rotated. This controls only the countdown placement.
+the marker is rotated. This controls only the countdown placement. Apple and
+Green Apple spots on or under a fixture named `BunoidSpawner` skip the countdown.
+Countdowns and ingredient pickup cards use fixed pixel dimensions.
 
 ## Architecture and migration
 

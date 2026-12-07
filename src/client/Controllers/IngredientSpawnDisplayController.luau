@@ -1,4 +1,5 @@
 --!strict
+local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
@@ -11,15 +12,18 @@ local Controller = {}
 local TAG = "IngredientSpawnDisplay"
 local COUNTDOWN_DISTANCE = 240
 
-local function createDisplay(anchor: Attachment, marker: BasePart): ((Vector3?, number) -> (), () -> ())
-    local countdown = Instance.new("BillboardGui")
+local function createDisplay(
+    anchor: Attachment,
+    marker: BasePart,
+    overlay: ScreenGui,
+    player: Player
+): ((Camera?, number) -> (), () -> ())
+    local countdown = Instance.new("Frame")
     countdown.Name = "RespawnCountdown"
-    BillboardStyle.ApplyBillboard(countdown, {
-        PixelSize = Vector2.new(64, 46),
-        MaxDistance = COUNTDOWN_DISTANCE,
-        AlwaysOnTop = false,
-    })
-    countdown.Enabled = false
+    countdown.Size = UDim2.fromOffset(64, 46)
+    countdown.AnchorPoint = Vector2.new(0.5, 0.5)
+    countdown.BackgroundTransparency = 1
+    countdown.Visible = false
 
     local label = Instance.new("TextLabel")
     label.Name = "Seconds"
@@ -45,38 +49,51 @@ local function createDisplay(anchor: Attachment, marker: BasePart): ((Vector3?, 
     ticker.BackgroundTransparency = 1
     ticker.Parent = countdown
     local progress = RadialProgress.Create(ticker, RipenessStyle.IndicatorGold, Color3.fromRGB(58, 68, 62))
-    countdown.Parent = anchor
+    countdown.Parent = overlay
 
-    local function update(cameraPosition: Vector3?, now: number)
+    local rayParams = RaycastParams.new()
+    rayParams.FilterType = Enum.RaycastFilterType.Exclude
+    local nextOcclusionCheck = 0
+    local unobstructed = false
+    local function update(camera: Camera?, now: number)
         local deadline = anchor:GetAttribute("RespawnAt")
-        if not cameraPosition or typeof(deadline) ~= "number" or deadline <= 0 then
-            countdown.Enabled = false
+        if not camera or typeof(deadline) ~= "number" or deadline <= 0 then
+            countdown.Visible = false
+            nextOcclusionCheck = 0
             return
         end
 
         local origin, offset = TimerOrigin.Resolve(marker)
-        local position = if origin:IsA("Attachment") then origin.WorldPosition else marker.Position
-        if (cameraPosition - (position + offset)).Magnitude <= COUNTDOWN_DISTANCE then
-            if countdown.Adornee ~= origin then
-                countdown.Adornee = origin
-            end
-            if countdown.StudsOffsetWorldSpace ~= offset then
-                countdown.StudsOffsetWorldSpace = offset
-            end
-            local remaining = math.max(0, deadline - now)
-            local text = tostring(math.ceil(remaining))
-            if label.Text ~= text then
-                label.Text = text
-            end
-            local duration = anchor:GetAttribute("RespawnDuration")
-            ticker.Visible = typeof(duration) == "number" and duration > 0
-            if typeof(duration) == "number" and duration > 0 then
-                RadialProgress.SetProgress(progress, 1 - remaining / duration)
-            end
-            countdown.Enabled = true
-        else
-            countdown.Enabled = false
+        local position = (if origin:IsA("Attachment") then origin.WorldPosition else marker.Position) + offset
+        local cameraPosition = camera.CFrame.Position
+        local direction = position - cameraPosition
+        local point, onScreen = camera:WorldToScreenPoint(position)
+        if direction.Magnitude > COUNTDOWN_DISTANCE or not onScreen or point.Z <= 0 then
+            countdown.Visible = false
+            nextOcclusionCheck = 0
+            return
         end
+
+        if now >= nextOcclusionCheck then
+            nextOcclusionCheck = now + 0.1
+            local character = player.Character
+            rayParams.FilterDescendantsInstances = if character then { marker, character } else { marker }
+            unobstructed = workspace:Raycast(cameraPosition, direction, rayParams) == nil
+            if unobstructed then
+                local remaining = math.max(0, deadline - now)
+                label.Text = tostring(math.ceil(remaining))
+                local duration = anchor:GetAttribute("RespawnDuration")
+                ticker.Visible = typeof(duration) == "number" and duration > 0
+                if typeof(duration) == "number" and duration > 0 then
+                    RadialProgress.SetProgress(progress, 1 - remaining / duration)
+                end
+            end
+        end
+
+        if unobstructed then
+            countdown.Position = UDim2.fromOffset(math.round(point.X), math.round(point.Y))
+        end
+        countdown.Visible = unobstructed
     end
 
     return update, function()
@@ -85,13 +102,23 @@ local function createDisplay(anchor: Attachment, marker: BasePart): ((Vector3?, 
 end
 
 function Controller.Init()
-    local displays: { [Instance]: { Update: (Vector3?, number) -> (), Cleanup: () -> () } } = {}
+    local player = Players.LocalPlayer
+    local overlay = Instance.new("ScreenGui")
+    overlay.Name = "IngredientRespawnTimers"
+    overlay.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+    overlay.ResetOnSpawn = false
+    overlay.Parent = player:WaitForChild("PlayerGui")
+
+    local displays: { [Instance]: { Update: (Camera?, number) -> (), Cleanup: () -> () } } = {}
     local function add(instance: Instance)
         local marker = instance.Parent
         if displays[instance] or not instance:IsA("Attachment") or not marker or not marker:IsA("BasePart") then
             return
         end
-        local update, cleanup = createDisplay(instance, marker)
+        if not TimerOrigin.ShouldDisplay(marker) then
+            return
+        end
+        local update, cleanup = createDisplay(instance, marker, overlay, player)
         displays[instance] = { Update = update, Cleanup = cleanup }
     end
 
@@ -107,18 +134,11 @@ function Controller.Init()
         add(instance)
     end
 
-    local elapsed = 0
-    RunService.Heartbeat:Connect(function(dt)
-        elapsed += dt
-        if elapsed < 0.1 then
-            return
-        end
-        elapsed = 0
+    RunService:BindToRenderStep("IngredientRespawnTimers", Enum.RenderPriority.Camera.Value + 1, function()
         local camera = workspace.CurrentCamera
-        local position = if camera then camera.CFrame.Position else nil
         local now = workspace:GetServerTimeNow()
         for _, display in displays do
-            display.Update(position, now)
+            display.Update(camera, now)
         end
     end)
 end

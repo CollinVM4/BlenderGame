@@ -1,6 +1,21 @@
 --!strict
 local Origin = {}
 
+function Origin.ShouldDisplay(marker: BasePart): boolean
+    local id = marker:GetAttribute("IngredientId")
+    if id == "Apple" or id == "Green_Apple" then
+        local current: Instance? = marker
+        while current and current ~= workspace do
+            local normalized = current.Name:lower():gsub("[^%w]", "")
+            if normalized:match("^bunoidspawner%d*$") then
+                return false
+            end
+            current = current.Parent
+        end
+    end
+    return true
+end
+
 function Origin.Resolve(marker: BasePart): (Instance, Vector3)
     local attachment = marker:FindFirstChild("RespawnTimerAttachment")
     if attachment and attachment:IsA("Attachment") then

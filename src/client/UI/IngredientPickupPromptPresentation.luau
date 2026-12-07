@@ -7,7 +7,6 @@ local MoneyFormat = require(Shared.MoneyFormat)
 local IngredientName = require(Shared.IngredientName)
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
-local BillboardStyle = require(game:GetService("ReplicatedStorage").Shared.WorldBillboardStyle)
 local Presentation = {}
 
 -- Rotated-part extents keep the label above the actual visible geometry,
@@ -73,8 +72,7 @@ function Presentation.Create(
     -- Reuse the existing keyboard/gamepad/touch and hold lifecycle implementation.
     local cleanup, gui = InputPresentation.Create(prompt, anchor, parent, inputType, {
         InputOnly = true,
-        WidthStuds = 10.2,
-        HeightStuds = if mobile then 5.9 else 4.6,
+        PixelSize = Vector2.new(Style.BillboardSize.X, canvasHeight),
         Available = function()
             local owner = object:GetAttribute("OwnerUserId")
             return object:IsDescendantOf(workspace)
@@ -90,7 +88,6 @@ function Presentation.Create(
         TextSize = Style.InputTextSize,
         MaxDistance = Style.MaxDistance,
     })
-    local strokeCleanups: { () -> () } = {}
     gui.Name = "IngredientPickupPromptDisplay"
     gui.SizeOffset = Vector2.new(0, if mobile then (inputCenter - canvasHeight / 2) / canvasHeight else 0.5)
     local function formatText(
@@ -110,19 +107,13 @@ function Presentation.Create(
         label.TextSize = size
         label.TextColor3 = color
         label.TextStrokeTransparency = 1
-        label.TextScaled = true
-        local limit = Instance.new("UITextSizeConstraint")
-        limit.MinTextSize = 1
-        limit.MaxTextSize = 1000
-        limit.Parent = label
-        table.insert(
-            strokeCleanups,
-            BillboardStyle.ApplyWorldStroke(label, gui, {
-                Color = strokeColor,
-                ThicknessStuds = Style.StrokeThicknessStuds,
-                Transparency = Style.TextStrokeTransparency,
-            })
-        )
+        label.TextScaled = false
+        local outline = Instance.new("UIStroke")
+        outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+        outline.Color = strokeColor
+        outline.Thickness = Style.TextStrokeThickness
+        outline.Transparency = Style.TextStrokeTransparency
+        outline.Parent = label
     end
     local title = Instance.new("TextLabel")
     title.Name = "Rarity"
@@ -196,13 +187,7 @@ function Presentation.Create(
         end
     end
     update()
-    return function()
-        for _, stop in strokeCleanups do
-            stop()
-        end
-        cleanup()
-    end,
-        update
+    return cleanup, update
 end
 
 return Presentation
