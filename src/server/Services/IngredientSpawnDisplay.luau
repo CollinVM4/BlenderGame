@@ -3,10 +3,9 @@ local CollectionService = game:GetService("CollectionService")
 
 local IngredientSpawnDisplay = {}
 
-function IngredientSpawnDisplay.Create(marker: BasePart, spawnOffset: Vector3): Attachment
+function IngredientSpawnDisplay.Create(marker: BasePart): Attachment
     local display = Instance.new("Attachment")
     display.Name = "IngredientSpawnDisplay"
-    display.Position = spawnOffset
     display.Parent = marker
     CollectionService:AddTag(display, "IngredientSpawnDisplay")
     return display

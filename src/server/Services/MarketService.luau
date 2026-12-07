@@ -49,7 +49,7 @@ function MarketService.Register(pedestal: BasePart)
         end
         local definition = deps.IngredientService.GetDefinition(id)
         local seconds = Economy.SpecialRefillSeconds[id] or Economy.RefillSeconds[definition.JumpLocation]
-        local display = SpawnDisplay.Create(pedestal, Vector3.new(0, pedestal.Size.Y / 2 + 1, 0))
+        local display = SpawnDisplay.Create(pedestal)
         pedestals[pedestal] = { Item = nil, RespawnAt = 0, Id = id, Seconds = seconds :: number, Display = display }
     end
 end

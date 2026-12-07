@@ -62,7 +62,7 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
 
         bound[station] = true
         local stopped = false
-        local display = SpawnDisplay.Create(station, Vector3.new(0, station.Size.Y / 2 + 3, 0))
+        local display = SpawnDisplay.Create(station)
         local active: Instance? = nil
         local pending: thread? = nil
         local itemConnections: { RBXScriptConnection } = {}
