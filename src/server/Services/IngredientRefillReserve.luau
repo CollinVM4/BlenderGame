@@ -6,23 +6,29 @@ local Economy = require(game:GetService("ReplicatedStorage").Shared.Constants.Ec
 local Reserve = {}
 
 export type Cooldown = { StartedAt: number, Duration: number }
-export type State = { Cooldown }
+export type State = { Capacity: number, Cooldowns: { Cooldown } }
+
+function Reserve.New(rarity: string?, minimumDuration: number): State
+    local fastCommon = (rarity == nil or rarity == "Common") and minimumDuration <= Economy.FastCommonRefillMaxSeconds
+    return { Capacity = if fastCommon then 1 else Economy.WorldSpawnCharges, Cooldowns = {} }
+end
 
 function Reserve.Spend(state: State, now: number, duration: number): Cooldown?
-    for index = #state, 1, -1 do
-        local cooldown = state[index]
+    local cooldowns = state.Cooldowns
+    for index = #cooldowns, 1, -1 do
+        local cooldown = cooldowns[index]
         if cooldown.StartedAt + cooldown.Duration <= now then
-            table.remove(state, index)
+            table.remove(cooldowns, index)
         end
     end
 
-    table.insert(state, { StartedAt = now, Duration = duration })
-    if #state < Economy.WorldSpawnCharges then
+    table.insert(cooldowns, { StartedAt = now, Duration = duration })
+    if #cooldowns < state.Capacity then
         return nil
     end
 
-    local earliest = state[1]
-    for _, cooldown in state do
+    local earliest = cooldowns[1]
+    for _, cooldown in cooldowns do
         if cooldown.StartedAt + cooldown.Duration < earliest.StartedAt + earliest.Duration then
             earliest = cooldown
         end

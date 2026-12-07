@@ -3,13 +3,22 @@
 Ordinary pedestal timers come from `Economy.RefillSeconds` and `Economy.SpecialRefillSeconds`. See the [economy redesign](ECONOMY_REDESIGN.md) for the tier values. Announced spawn timing remains authored.
 
 Each `IngredientSpawn`, `AnnouncedIngredientSpawn`, and legacy `MarketPedestal`
-shows one pickup at its original authored spawn transform. The marker starts with
-one reserve charge. When the first pickup is removed, the reserve fills the same
-spot on the next scheduler turn. Each removal starts an independent cooldown.
-When both charges are recharging, the countdown shows the earliest refill. The
-other charge can recover while a pickup is already on display.
+shows one pickup at its original authored spawn transform. Common ingredients
+with a minimum refill time of 12 seconds or less wait for their full cooldown
+after each pickup. Other spawns have one reserve charge. When the first pickup
+is removed, the reserve fills the same spot on the next scheduler turn. Each
+removal starts an independent cooldown. When both charges are recharging, the
+countdown shows the earliest refill.
 
 Existing Studio markers and the Edit-mode preview use the same placement.
+
+## Countdown placement
+
+Add an Attachment named `RespawnTimerAttachment` directly under the spawn marker
+BasePart and move it to where the countdown should appear. For a tagged MarketPedestal
+Model, add it to the BasePart used as the pedestal. Without an attachment, the timer
+appears three studs above the marker's highest point in world space, even when
+the marker is rotated. This controls only the countdown placement.
 
 ## Architecture and migration
 

@@ -2,6 +2,7 @@
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
+local TimerOrigin = require(Shared.IngredientRespawnTimerOrigin)
 local BillboardStyle = require(Shared.WorldBillboardStyle)
 local RipenessStyle = require(Shared.Constants.RipenessPresentation)
 local RadialProgress = require(script.Parent.Parent.UI.RadialProgress)
@@ -10,10 +11,9 @@ local Controller = {}
 local TAG = "IngredientSpawnDisplay"
 local COUNTDOWN_DISTANCE = 240
 
-local function createDisplay(anchor: Attachment): ((Vector3?, number) -> (), () -> ())
+local function createDisplay(anchor: Attachment, marker: BasePart): ((Vector3?, number) -> (), () -> ())
     local countdown = Instance.new("BillboardGui")
     countdown.Name = "RespawnCountdown"
-    countdown.Adornee = anchor
     BillboardStyle.ApplyBillboard(countdown, {
         PixelSize = Vector2.new(64, 46),
         MaxDistance = COUNTDOWN_DISTANCE,
@@ -48,9 +48,21 @@ local function createDisplay(anchor: Attachment): ((Vector3?, number) -> (), () 
     countdown.Parent = anchor
 
     local function update(cameraPosition: Vector3?, now: number)
-        local distance = if cameraPosition then (cameraPosition - anchor.WorldPosition).Magnitude else math.huge
         local deadline = anchor:GetAttribute("RespawnAt")
-        if distance <= COUNTDOWN_DISTANCE and typeof(deadline) == "number" and deadline > 0 then
+        if not cameraPosition or typeof(deadline) ~= "number" or deadline <= 0 then
+            countdown.Enabled = false
+            return
+        end
+
+        local origin, offset = TimerOrigin.Resolve(marker)
+        local position = if origin:IsA("Attachment") then origin.WorldPosition else marker.Position
+        if (cameraPosition - (position + offset)).Magnitude <= COUNTDOWN_DISTANCE then
+            if countdown.Adornee ~= origin then
+                countdown.Adornee = origin
+            end
+            if countdown.StudsOffsetWorldSpace ~= offset then
+                countdown.StudsOffsetWorldSpace = offset
+            end
             local remaining = math.max(0, deadline - now)
             local text = tostring(math.ceil(remaining))
             if label.Text ~= text then
@@ -79,7 +91,7 @@ function Controller.Init()
         if displays[instance] or not instance:IsA("Attachment") or not marker or not marker:IsA("BasePart") then
             return
         end
-        local update, cleanup = createDisplay(instance)
+        local update, cleanup = createDisplay(instance, marker)
         displays[instance] = { Update = update, Cleanup = cleanup }
     end
 

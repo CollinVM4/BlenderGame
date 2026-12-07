@@ -13,7 +13,7 @@ type Stock = {
     Id: string,
     Seconds: number,
     Display: Attachment,
-    Cooldowns: Reserve.State,
+    Reserve: Reserve.State,
     Destroying: RBXScriptConnection?,
 }
 local pedestals: { [BasePart]: Stock } = {}
@@ -31,7 +31,7 @@ local function startRefill(pedestal: BasePart, state: Stock, now: number)
     disconnectStock(state)
     state.Item = nil
     pedestal:SetAttribute("StockIngredientId", nil)
-    local waitFor = Reserve.Spend(state.Cooldowns, now, state.Seconds)
+    local waitFor = Reserve.Spend(state.Reserve, now, state.Seconds)
     if waitFor then
         state.RespawnAt = SpawnDisplay.StartCooldown(state.Display, waitFor.StartedAt, waitFor.Duration)
     else
@@ -63,9 +63,15 @@ function MarketService.Register(pedestal: BasePart)
         end
         local definition = deps.IngredientService.GetDefinition(id)
         local seconds = Economy.SpecialRefillSeconds[id] or Economy.RefillSeconds[definition.JumpLocation]
-        local display = SpawnDisplay.Create(pedestal, Vector3.new(0, pedestal.Size.Y / 2 + 1, 0))
-        pedestals[pedestal] =
-            { Item = nil, RespawnAt = 0, Id = id, Seconds = seconds :: number, Display = display, Cooldowns = {} }
+        local display = SpawnDisplay.Create(pedestal)
+        pedestals[pedestal] = {
+            Item = nil,
+            RespawnAt = 0,
+            Id = id,
+            Seconds = seconds :: number,
+            Display = display,
+            Reserve = Reserve.New(definition.Rarity, seconds),
+        }
     end
 end
 function MarketService.Unregister(pedestal: BasePart)

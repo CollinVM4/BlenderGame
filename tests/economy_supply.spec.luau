@@ -29,7 +29,7 @@ local function checkPlacement(item, pedestal, height)
         "pickup uses the original rotated spawn transform"
     )
 end
-local cadences = { { "Blueberry", 3 }, { "Pear", 12 }, { "Crab", 40 }, { "Melon", 90 }, { "Gummy_Bear", 300 } }
+local cadences = { { "Rainbow_Trout", 3 }, { "Pear", 12 }, { "Crab", 40 }, { "Melon", 90 }, { "Gummy_Bear", 300 } }
 for _, sample in cadences do
     local pedestal = marker(sample[1])
     local before = #spawned
@@ -108,6 +108,52 @@ setfenv(
 )
 local component = chunk()
 component.Init({ IngredientService = spawnService })
+for _, sample in { { "Blueberry", 3 }, { "Chili_Pepper", 12 } } do
+    local station = marker(sample[1])
+    local before = #spawned
+    local cleanup = attachments.IngredientSpawn(station)
+    setup(inventory.CarryWorldItem(owner, spawned[before + 1]), "take fast common world pickup")
+    local timer = timers[#timers]
+    local deadline = now + sample[2]
+    local display = station:FindFirstChild("IngredientSpawnDisplay")
+    check(
+        #spawned == before + 1 and timer.Seconds == sample[2] and display:GetAttribute("RespawnAt") == deadline,
+        "fast common world pickup starts a full countdown on its first removal"
+    )
+    now = deadline
+    timer.Run()
+    check(
+        #spawned == before + 2 and display:GetAttribute("RespawnAt") == nil,
+        "common pickup restocks after its full cooldown"
+    )
+    inventory.ClearHeld(owner)
+    cleanup()
+
+    local pedestal = marker(sample[1])
+    before = #spawned
+    market.Register(pedestal)
+    market.Step()
+    setup(market.Claim(owner, pedestal), "take fast common market pickup")
+    flush()
+    display = pedestal:FindFirstChild("IngredientSpawnDisplay")
+    deadline = now + sample[2]
+    check(
+        #spawned == before + 1 and display:GetAttribute("RespawnAt") == deadline,
+        "fast common market pickup starts a full countdown on its first removal"
+    )
+    now = deadline - 0.01
+    market.Step()
+    check(#spawned == before + 1, "common market pickup stays empty before the deadline")
+    now = deadline
+    market.Step()
+    check(
+        #spawned == before + 2 and display:GetAttribute("RespawnAt") == nil,
+        "common market pickup restocks at the deadline"
+    )
+    inventory.ClearHeld(owner)
+    market.Unregister(pedestal)
+end
+
 for _, sample in cadences do
     local station = marker(sample[1])
     local before = #spawned
@@ -147,6 +193,14 @@ local announces = 0
 component.Bind({ IngredientService = spawnService }, "AnnouncedIngredientSpawn", function()
     announces += 1
 end)
+local slowCommon = marker("Banana")
+slowCommon:SetAttribute("RespawnSeconds", 40)
+local cleanSlowCommon = attachments.AnnouncedIngredientSpawn(slowCommon)
+spawned[#spawned]:Destroy()
+check(timers[#timers].Seconds == 0, "slow Common spawn still has a reserve")
+cleanSlowCommon()
+announces = 0
+
 local station = marker("Dragon_Fruit")
 station:SetAttribute("MinRespawnSeconds", 240)
 station:SetAttribute("MaxRespawnSeconds", 360)

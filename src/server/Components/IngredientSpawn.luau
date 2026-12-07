@@ -63,8 +63,8 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
 
         bound[station] = true
         local stopped = false
-        local display = SpawnDisplay.Create(station, Vector3.new(0, station.Size.Y / 2 + 3, 0))
-        local cooldowns: Reserve.State = {}
+        local display = SpawnDisplay.Create(station)
+        local reserve = Reserve.New(definition.Rarity, minSeconds)
         local active: Instance? = nil
         local pending: thread? = nil
         local itemConnections: { RBXScriptConnection } = {}
@@ -111,7 +111,7 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
                     item:Destroy()
                 end
                 local now = workspace:GetServerTimeNow()
-                local waitFor = Reserve.Spend(cooldowns, now, refillDuration())
+                local waitFor = Reserve.Spend(reserve, now, refillDuration())
                 if waitFor then
                     local deadline = SpawnDisplay.StartCooldown(display, waitFor.StartedAt, waitFor.Duration)
                     pending = task.delay(math.max(0, deadline - now), spawnItem)
