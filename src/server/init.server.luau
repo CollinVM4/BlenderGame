@@ -21,6 +21,7 @@ local services: { [string]: any } = {
     TycoonService = require(script.Services.TycoonService),
     LockBaseService = require(script.Services.LockBaseService),
     InitialSpawnService = require(script.Services.InitialSpawnService),
+    PreTutorialIntroService = require(script.Services.PreTutorialIntroService),
     TutorialService = require(script.Services.TutorialService),
     ProtectionService = require(script.Services.ProtectionService),
     TasksService = require(script.Services.TasksService),
@@ -177,8 +178,9 @@ local function addPlayer(player: Player)
     services.GameService.AddPlayer(player)
     local function onCharacterAdded(character: Model)
         services.LockBaseService.ApplyCharacter(player, character)
-        services.InitialSpawnService.ApplyCharacter(player, character)
-        services.TutorialService.ApplyCharacter(player, character)
+        services.InitialSpawnService.ApplyCharacter(player, character, function()
+            services.TutorialService.ApplyCharacter(player, character)
+        end)
         services.PlayerHeadDropService.ApplyCharacter(player, character)
         services.CharacterPhysicsService.ApplyCharacter(player, character, services.RagdollService.PrepareCharacter)
         services.InventoryService.CleanupCharacter(player)

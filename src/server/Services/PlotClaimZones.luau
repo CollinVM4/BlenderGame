@@ -6,6 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Constants.StandIdentity)
+local Intro = require(ReplicatedStorage.Shared.Constants.PreTutorialIntro)
 local Profile = require(ReplicatedStorage.Shared.ClaimProfile)
 local Sign = require(script.Parent.StandSignPresentation)
 local MovementService = require(script.Parent.MovementService)
@@ -32,6 +33,7 @@ function Zones.Enter(player: Player, plot: Instance, zone: BasePart): boolean
         not MovementService.CanPerformGameplayAction(player)
         or not player:IsDescendantOf(Players)
         or not character
+        or character:GetAttribute(Intro.StartAttribute) ~= nil
         or not character:IsDescendantOf(workspace)
         or not humanoid
         or humanoid.Health <= 0
@@ -143,10 +145,14 @@ function Zones.Step()
             local arrivals: { Player } = {}
             for _, player in Players:GetPlayers() do
                 Profile.Count("zonePlayerChecks", 1)
-                local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+                local character = player.Character
+                if not character or character:GetAttribute(Intro.StartAttribute) ~= nil then
+                    continue
+                end
+                local root = character:FindFirstChild("HumanoidRootPart")
                 if root and root:IsA("BasePart") and Zones.Inside(zone, root.Position) then
-                    current[player] = player.Character :: Model
-                    if previous[player] ~= player.Character and zone:GetAttribute("PlotZoneActive") then
+                    current[player] = character
+                    if previous[player] ~= character and zone:GetAttribute("PlotZoneActive") then
                         table.insert(arrivals, player)
                     end
                 end
