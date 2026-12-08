@@ -1,6 +1,7 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Economy = require(Shared.Constants.Economy)
+local Reserve = require(script.Parent.IngredientRefillReserve)
 local SpawnDisplay = require(script.Parent.IngredientSpawnDisplay)
 local WorldUtil = require(script.Parent.WorldUtil)
 local MarketService = {}
@@ -12,6 +13,7 @@ type Stock = {
     Id: string,
     Seconds: number,
     Display: Attachment,
+    Reserve: Reserve.State,
     Destroying: RBXScriptConnection?,
 }
 local pedestals: { [BasePart]: Stock } = {}
@@ -23,11 +25,23 @@ local function disconnectStock(state: Stock)
     end
 end
 
+local spawnStock: (BasePart, Stock, number) -> ()
+
 local function startRefill(pedestal: BasePart, state: Stock, now: number)
     disconnectStock(state)
     state.Item = nil
     pedestal:SetAttribute("StockIngredientId", nil)
-    state.RespawnAt = SpawnDisplay.StartCooldown(state.Display, now, state.Seconds)
+    local waitFor = Reserve.Spend(state.Reserve, now, state.Seconds)
+    if waitFor then
+        state.RespawnAt = SpawnDisplay.StartCooldown(state.Display, waitFor.StartedAt, waitFor.Duration)
+    else
+        state.RespawnAt = now
+        task.defer(function()
+            if pedestals[pedestal] == state then
+                spawnStock(pedestal, state, workspace:GetServerTimeNow())
+            end
+        end)
+    end
 end
 
 function MarketService.Init(services)
@@ -50,7 +64,14 @@ function MarketService.Register(pedestal: BasePart)
         local definition = deps.IngredientService.GetDefinition(id)
         local seconds = Economy.SpecialRefillSeconds[id] or Economy.RefillSeconds[definition.JumpLocation]
         local display = SpawnDisplay.Create(pedestal)
-        pedestals[pedestal] = { Item = nil, RespawnAt = 0, Id = id, Seconds = seconds :: number, Display = display }
+        pedestals[pedestal] = {
+            Item = nil,
+            RespawnAt = 0,
+            Id = id,
+            Seconds = seconds :: number,
+            Display = display,
+            Reserve = Reserve.New(definition.Rarity, seconds),
+        }
     end
 end
 function MarketService.Unregister(pedestal: BasePart)
@@ -65,6 +86,33 @@ function MarketService.Unregister(pedestal: BasePart)
         end
     end
 end
+spawnStock = function(pedestal: BasePart, state: Stock, now: number)
+    if state.Item or now < state.RespawnAt or not pedestal:IsDescendantOf(workspace) then
+        return
+    end
+
+    local item = deps.IngredientService.Spawn(
+        state.Id,
+        pedestal.CFrame * CFrame.new(0, pedestal.Size.Y / 2 + 1, 0),
+        nil,
+        true,
+        { Origin = "Market" }
+    )
+    if not item then
+        state.RespawnAt = SpawnDisplay.StartCooldown(state.Display, now, state.Seconds)
+        return
+    end
+
+    state.Item = item
+    state.Destroying = item.Destroying:Connect(function()
+        if state.Item == item then
+            startRefill(pedestal, state, workspace:GetServerTimeNow())
+        end
+    end)
+    state.Display:SetAttribute("RespawnAt", nil)
+    pedestal:SetAttribute("StockIngredientId", state.Id)
+end
+
 function MarketService.Step()
     local now = workspace:GetServerTimeNow()
     for pedestal, state in pedestals do
@@ -74,28 +122,7 @@ function MarketService.Step()
             startRefill(pedestal, state, now)
             retired:Destroy()
         end
-        if pedestal:IsDescendantOf(workspace) and not state.Item and now >= state.RespawnAt then
-            local id = state.Id
-            state.Item = deps.IngredientService.Spawn(
-                id,
-                pedestal.CFrame * CFrame.new(0, pedestal.Size.Y / 2 + 1, 0),
-                nil,
-                true,
-                { Origin = "Market" }
-            )
-            local item = state.Item
-            if item then
-                state.Destroying = item.Destroying:Connect(function()
-                    if state.Item == item then
-                        startRefill(pedestal, state, workspace:GetServerTimeNow())
-                    end
-                end)
-                state.Display:SetAttribute("RespawnAt", nil)
-                pedestal:SetAttribute("StockIngredientId", id)
-            else
-                startRefill(pedestal, state, now)
-            end
-        end
+        spawnStock(pedestal, state, now)
     end
 end
 function MarketService.Claim(player: Player, pedestal: BasePart): boolean
@@ -103,10 +130,11 @@ function MarketService.Claim(player: Player, pedestal: BasePart): boolean
     if not state or not state.Item or not WorldUtil.Near(player, pedestal, Economy.InteractionDistance) then
         return false
     end
-    if not deps.InventoryService.CarryWorldItem(player, state.Item) then
+    local item = state.Item
+    if not deps.InventoryService.CarryWorldItem(player, item) then
         return false
     end
-    if state.Item then
+    if state.Item == item then
         startRefill(pedestal, state, workspace:GetServerTimeNow())
     end
     return true

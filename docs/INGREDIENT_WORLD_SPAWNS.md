@@ -1,6 +1,16 @@
 # Authored ingredient world spawns
 
-Timing and supply rules were superseded by the [2026-10-23 economy redesign](ECONOMY_REDESIGN.md). Ordinary pedestal timers now come from Economy.RefillSeconds / SpecialRefillSeconds; farm rows use tier refill times multiplied by yield. Announced spawn timing remains authored.
+Ordinary pedestal timers come from `Economy.RefillSeconds` and `Economy.SpecialRefillSeconds`. See the [economy redesign](ECONOMY_REDESIGN.md) for the tier values. Announced spawn timing remains authored.
+
+Each `IngredientSpawn`, `AnnouncedIngredientSpawn`, and legacy `MarketPedestal`
+shows one pickup at its original authored spawn transform. Common ingredients
+with a minimum refill time of 12 seconds or less wait for their full cooldown
+after each pickup. Other spawns have one reserve charge. When the first pickup
+is removed, the reserve fills the same spot on the next scheduler turn. Each
+removal starts an independent cooldown. When both charges are recharging, the
+countdown shows the earliest refill.
+
+Existing Studio markers and the Edit-mode preview use the same placement.
 
 ## Countdown placement
 
@@ -32,7 +42,7 @@ now requires an explicit ID. No random rarity selection is used for normal spawn
 The unused historical Economy.RarityWeights setting is not read by this path.
 
 Existing IngredientSpawn parts need no migration. Existing MarketPedestals need
-`IngredientId` set before Play and optionally `RespawnSeconds`. Missing/unknown
+`IngredientId` set before Play. Missing/unknown
 IDs warn and do not spawn. Existing tagged Model pedestals still resolve their
 PrimaryPart (or the old WorldUtil fallback); put configuration on that resolved
 part. Prefer tagging a BasePart directly for predictable placement. Remove any
@@ -42,13 +52,13 @@ and apply `IngredientSpawn` to its part. Do not apply multiple spawn tags to one
 marker. Duplicate normal/rare bindings and directly tagged market/marker overlap
 are guarded, but a separately tagged Model and child remain distinct fixtures.
 
-`IngredientSpawn.Bind` shares the single-active-item lifecycle between normal and
+`IngredientSpawn.Bind` shares the single-world-item lifecycle between normal and
 announced markers. The rare adapter creates a server-output-only RemoteEvent at
 `ReplicatedStorage.Shared.Events.RareIngredientSpawned`. It broadcasts the explicit
-ID, definition DisplayName, Type, and marker LocationName after creation succeeds.
+ID, definition DisplayName, Type, and marker LocationName on initial spawn and after a timed refill.
 The client controller shows an eight-second banner; a newer message replaces it.
 There is no inbound event handler, inventory grant, blender grant, or event scheduler.
-Active item state and timers remain private to the server component.
+Active stock and refill decisions stay on the server. An empty station replicates its next deadline for the countdown display.
 
 ## Ingredient assets in Studio
 
@@ -87,7 +97,6 @@ After editing attributes during Play, remove and re-add the tag to rebind.
 | Attribute | Example | Behavior |
 | --- | --- | --- |
 | IngredientId (String) | Strawberry | Required definition ID; no rarity pool |
-| RespawnSeconds (Number) | 10 | Positive finite delay; default 5 |
 | FreezeSpawnedItem (Boolean) | true | Optional; holds this marker's runtime stock fixed until successful pickup. Missing/false keeps normal physics. |
 
 The pivot spawns three studs above the marker's local top face. This preserves
@@ -96,9 +105,9 @@ transparent noncolliding marker over a solid surface if a visible block is unwan
 Place common ingredients deliberately on lower rings and rarer ingredients at
 specific higher/hidden locations, each with its own timer. Normal spawns are silent.
 
-Legacy MarketPedestal uses IngredientId/RespawnSeconds but keeps its previous one-stud
-top clearance and default Economy.MarketRespawnSeconds (12). Its one-second poll
-can add up to one second before starting/refilling the cooldown after ordinary pickup.
+Legacy `MarketPedestal` uses the same tier and special delays as regular markers,
+with one-stud top clearance. A pickup starts its cooldown immediately and the
+pedestal's one-second stock check can add up to one second before the replacement appears.
 
 ## Jump 3 Rainbow Cloud rare marker
 
@@ -119,9 +128,8 @@ this refactor adds no jump progression or island geometry.
 A valid positive finite min/max pair overrides RespawnSeconds for rare markers
 only. Missing/invalid fixed delay defaults to 5, so configure rare cooldowns
 explicitly. No Rarity check overrides the explicit ID; designers choose the rare
-ingredient. The first item spawns immediately when the marker binds. Notifications
-are transient appearance announcements to connected listeners, not replayed to late
-joiners. Normal marker respawns never send this event.
+ingredient. The first pickup spawns when the marker binds. The initial spawn and a
+refill after both charges were depleted announce to connected listeners. Normal marker respawns never send this event.
 
 There is one active spawned item per marker. Moving it within Workspace does not
 refill the marker. Pickup consumes that registered instance and creates the existing

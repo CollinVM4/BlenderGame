@@ -1,4 +1,5 @@
 --!strict
+local Reserve = require(script.Parent.Parent.Services.IngredientRefillReserve)
 local SpawnDisplay = require(script.Parent.Parent.Services.IngredientSpawnDisplay)
 local WorldUtil = require(script.Parent.Parent.Services.WorldUtil)
 local Economy = require(game:GetService("ReplicatedStorage").Shared.Constants.Economy)
@@ -63,6 +64,7 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
         bound[station] = true
         local stopped = false
         local display = SpawnDisplay.Create(station)
+        local reserve = Reserve.New(definition.Rarity, minSeconds)
         local active: Instance? = nil
         local pending: thread? = nil
         local itemConnections: { RBXScriptConnection } = {}
@@ -72,12 +74,10 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
             end
             table.clear(itemConnections)
         end
-        local function scheduleRespawn(spawnItem: () -> ())
-            local seconds = minSeconds + math.random() * (maxSeconds - minSeconds)
-            SpawnDisplay.StartCooldown(display, workspace:GetServerTimeNow(), seconds)
-            pending = task.delay(seconds, spawnItem)
+        local function refillDuration(): number
+            return minSeconds + math.random() * (maxSeconds - minSeconds)
         end
-        local function spawnItem()
+        local function spawnItem(silent: boolean?)
             pending = nil
             if stopped or active or not station:IsDescendantOf(workspace) then
                 return
@@ -90,7 +90,9 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
                 FreezeUntilPickup = station:GetAttribute("FreezeSpawnedItem") == true,
             })
             if not item then
-                scheduleRespawn(spawnItem)
+                local retry = refillDuration()
+                SpawnDisplay.StartCooldown(display, workspace:GetServerTimeNow(), retry)
+                pending = task.delay(retry, spawnItem)
                 return
             end
             if services.AnnouncementService then
@@ -108,7 +110,17 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
                 if not destroying then
                     item:Destroy()
                 end
-                scheduleRespawn(spawnItem)
+                local now = workspace:GetServerTimeNow()
+                local waitFor = Reserve.Spend(reserve, now, refillDuration())
+                if waitFor then
+                    local deadline = SpawnDisplay.StartCooldown(display, waitFor.StartedAt, waitFor.Duration)
+                    pending = task.delay(math.max(0, deadline - now), spawnItem)
+                else
+                    -- Wait until the old instance has finished destroying.
+                    pending = task.delay(0, function()
+                        spawnItem(true)
+                    end)
+                end
             end
             table.insert(
                 itemConnections,
@@ -116,9 +128,6 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
                     removed(true)
                 end)
             )
-            if onSpawn then
-                onSpawn(station, id)
-            end
             table.insert(
                 itemConnections,
                 item.AncestryChanged:Connect(function()
@@ -127,6 +136,9 @@ function IngredientSpawn.Bind(services: any, tag: string, onSpawn: ((Instance, s
                     end
                 end)
             )
+            if onSpawn and not silent then
+                onSpawn(station, id)
+            end
         end
         local stationConnection: RBXScriptConnection? = nil
         local function cleanup()
