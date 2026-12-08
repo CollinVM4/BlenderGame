@@ -84,7 +84,7 @@ function Spawn.GetAssignedSpawn(player: Player): (CFrame?, Instance?)
     return at, plot
 end
 
-function Spawn.ApplyCharacter(player: Player, character: Model)
+function Spawn.ApplyCharacter(player: Player, character: Model, onPlaced: (() -> ())?)
     local firstArrival = not attempted[player]
     attempted[player] = true -- Only unclaimed tutorial routing is limited to the first character.
     task.spawn(function()
@@ -103,39 +103,43 @@ function Spawn.ApplyCharacter(player: Player, character: Model)
         -- Resolve after the root wait so a release, team change or reassignment cannot
         -- send this character to a stale session. Nothing below yields before PivotTo.
         local assignedSpawn, assignedPlot = Spawn.GetAssignedSpawn(player)
-        if assignedPlot then
-            if assignedSpawn then
-                character:PivotTo(assignedSpawn)
-                root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+        if assignedSpawn then
+            character:PivotTo(assignedSpawn)
+            root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+        elseif not assignedPlot and firstArrival then
+            local landing = root.CFrame
+            local arrivalPlot: Instance? = nil
+            for _, plot in deps.TycoonService.GetOrderedPlots() do
+                local identity = plot:FindFirstChild("PlotIdentity")
+                local marker = if identity then identity:FindFirstChild("PlayerSpawnOrigin") else nil
+                if
+                    deps.TycoonService.IsPlotAvailable(plot)
+                    and not spawnReservationByPlot[plot]
+                    and marker
+                    and marker:IsA("Attachment")
+                then
+                    spawnReservationByPlot[plot], spawnReservationByPlayer[player] = player, plot
+                    claimHintPlotByPlayer[player] = plot
+                    local target = Instance.new("ObjectValue")
+                    target.Name, target.Value, target.Parent = "TutorialSpawnTarget", plot, player
+                    -- Attachment specifies HRP, whereas PivotTo specifies the model pivot.
+                    landing, arrivalPlot = marker.WorldCFrame, plot
+                    character:PivotTo(landing * root.CFrame:ToObjectSpace(character:GetPivot()))
+                    root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+                    task.delay(25, function()
+                        if spawnReservationByPlayer[player] == plot then
+                            Spawn.ClearReservation(player, true)
+                        end
+                    end)
+                    break
+                end
             end
-            return
-        end
-        if not firstArrival then
-            return
-        end
-        for _, plot in deps.TycoonService.GetOrderedPlots() do
-            local identity = plot:FindFirstChild("PlotIdentity")
-            local marker = if identity then identity:FindFirstChild("PlayerSpawnOrigin") else nil
-            if
-                deps.TycoonService.IsPlotAvailable(plot)
-                and not spawnReservationByPlot[plot]
-                and marker
-                and marker:IsA("Attachment")
-            then
-                spawnReservationByPlot[plot], spawnReservationByPlayer[player] = player, plot
-                claimHintPlotByPlayer[player] = plot
-                local target = Instance.new("ObjectValue")
-                target.Name, target.Value, target.Parent = "TutorialSpawnTarget", plot, player
-                -- Attachment specifies HRP, whereas PivotTo specifies the model pivot.
-                character:PivotTo(marker.WorldCFrame * root.CFrame:ToObjectSpace(character:GetPivot()))
-                root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-                task.delay(25, function()
-                    if spawnReservationByPlayer[player] == plot then
-                        Spawn.ClearReservation(player, true)
-                    end
-                end)
-                return
+            if deps.PreTutorialIntroService then
+                deps.PreTutorialIntroService.Play(player, character, humanoid, root, landing, arrivalPlot)
             end
+        end
+        if onPlaced and humanoid.Health > 0 and player.Character == character and player.Parent then
+            onPlaced()
         end
     end)
 end
