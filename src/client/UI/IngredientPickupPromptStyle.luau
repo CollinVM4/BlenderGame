@@ -32,7 +32,8 @@ local Style = {
     ValueColor = Color3.fromRGB(100, 235, 120),
     StrokeColor = Color3.fromRGB(16, 16, 20),
     TextStrokeTransparency = 0.05,
-    StrokeThicknessStuds = 0.05,
+    TextStrokeThickness = 2,
+    StrokeThicknessStuds = 0.05, -- Used by the smoothie pickup card.
 }
 
 function Style.Resolve(definition: { Id: string, DisplayName: string?, Rarity: string? }): (string, string)

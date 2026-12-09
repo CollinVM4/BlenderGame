@@ -16,6 +16,7 @@ export type Settings = {
     FormatText: ((string, boolean) -> string)?,
     KeyText: string?,
     MaxDistance: number?,
+    PixelSize: Vector2?,
     WidthStuds: number?,
     HeightStuds: number?,
     TextSize: number?,
@@ -23,8 +24,8 @@ export type Settings = {
     CustomerAction: string?,
     TouchWidth: number?,
     TouchHeight: number?,
-    TouchCenterY: number?, -- Fraction of the stud-sized visual canvas height.
-    CanvasWidth: number?, -- Reference pixel canvas used to convert touch padding to studs.
+    TouchCenterY: number?, -- Fraction of the visual canvas height.
+    CanvasWidth: number?, -- Reference canvas used to align the separate touch target.
     CanvasHeight: number?,
     Available: (() -> boolean)?,
 }
@@ -44,10 +45,12 @@ function Presentation.Create(
     gui.Name = "InteractionPromptDisplay"
     gui.Adornee = origin
     local customer = config.CustomerAction ~= nil and not stashPrompt
+    local pixelSize = if customer then nil else config.PixelSize
     -- Preserve the existing overlay so an available interaction stays readable.
     Style.ApplyBillboard(gui, {
-        WidthStuds = if customer then 7.1 else config.WidthStuds or 8.4,
-        HeightStuds = if customer then 1.45 else config.HeightStuds or 1.7,
+        PixelSize = pixelSize,
+        WidthStuds = if pixelSize then nil elseif customer then 7.1 else config.WidthStuds or 8.4,
+        HeightStuds = if pixelSize then nil elseif customer then 1.45 else config.HeightStuds or 1.7,
         MaxDistance = config.MaxDistance or (if stashPrompt then 30 else 25),
     })
     -- Inactive GuiBase3d disables its whole subtree. Touch input gets its own
@@ -61,7 +64,7 @@ function Presentation.Create(
     if paddedTouch then
         text.Active = false
     end
-    Style.ApplyText(text, { TextSize = config.TextSize, TextScaled = true })
+    Style.ApplyText(text, { TextSize = config.TextSize, TextScaled = pixelSize == nil })
     if origin.Name == "DispenserTextOrigin" or stashPrompt or prompt:GetAttribute("JackedNoobPrompt") == true then
         TextStyle.Apply(text, config.TextSize or 24, gui)
     end
@@ -86,7 +89,7 @@ function Presentation.Create(
     if inputButton then
         inputButton.AutoButtonColor = false
     end
-    text.TextScaled = true
+    text.TextScaled = pixelSize == nil
     text.Parent = gui
     gui.Parent = parent
 
@@ -286,8 +289,11 @@ function Presentation.Create(
         local heightRatio = (config.TouchHeight or 96) / (config.CanvasHeight or 56)
         local function alignInput()
             Style.ApplyBillboard(touchGui, {
-                WidthStuds = gui.Size.X.Scale * widthRatio,
-                HeightStuds = gui.Size.Y.Scale * heightRatio,
+                PixelSize = if pixelSize
+                    then Vector2.new(gui.Size.X.Offset * widthRatio, gui.Size.Y.Offset * heightRatio)
+                    else nil,
+                WidthStuds = if pixelSize then nil else gui.Size.X.Scale * widthRatio,
+                HeightStuds = if pixelSize then nil else gui.Size.Y.Scale * heightRatio,
                 MaxDistance = gui.MaxDistance,
                 AlwaysOnTop = gui.AlwaysOnTop,
                 ResetOnSpawn = gui.ResetOnSpawn,

@@ -66,7 +66,10 @@ local function uiInstance(class, name, parentObject)
         setmetatable(object, {
             __index = function(self, key)
                 if key == "AbsoluteSize" then
-                    return vec2(self.Size.X.Scale * 20, self.Size.Y.Scale * 20)
+                    return vec2(
+                        self.Size.X.Scale * 20 + self.Size.X.Offset,
+                        self.Size.Y.Scale * 20 + self.Size.Y.Offset
+                    )
                 end
                 return values[key]
             end,

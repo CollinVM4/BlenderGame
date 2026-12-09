@@ -68,7 +68,10 @@ setfenv(
     componentChunk,
     setmetatable({
         script = { Parent = { Parent = { Services = parent } } },
-        require = function()
+        require = function(name)
+            if name ~= "WorldUtil" then
+                return loadModule(name)
+            end
             return {
                 BindTag = function(_, callback)
                     attach = callback

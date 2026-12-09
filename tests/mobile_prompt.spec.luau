@@ -56,8 +56,11 @@ check(
     "input billboard is a sibling on the same source"
 )
 check(
-    near(t.Parent.Size.X.Scale, 10.2 * 112 / 320) and near(t.Parent.Size.Y.Scale, 5.9 * 112 / 184),
-    "ingredient input studs derive from caller canvas"
+    t.Parent.Size.X.Scale == 0
+        and t.Parent.Size.Y.Scale == 0
+        and near(t.Parent.Size.X.Offset, 112)
+        and near(t.Parent.Size.Y.Offset, 112),
+    "ingredient input keeps its pixel dimensions"
 )
 local rowCenter, inputCenter = renderedCenter(g, g:FindFirstChild("Action")), renderedCenter(g, t)
 -- Action uses top-left anchoring, so add half of its row height.
@@ -72,7 +75,7 @@ check(t.Parent.Enabled, "input follows visual enabled state")
 
 check(near(g.StudsOffsetWorldSpace.Y, -1.2), "30 percent below regular ingredient center")
 check(p.MaxActivationDistance == 10 and ap.Position.Y == 2, "prompt range and physical geometry unchanged")
--- Roblox already delivered InputBegan to the rendered stud-sized button. Its input
+-- Roblox already delivered InputBegan to the rendered button. Its input
 -- coordinates account for the GUI inset; viewport projection does not.
 local projected = assert(renderedCenter(g, t))
 local insetPress = { UserInputType = "Touch", Position = vec(projected.X, projected.Y - 56, 0) }
@@ -189,7 +192,7 @@ for _, kind in { "Keyboard", "Gamepad" } do
     prompts.PromptShown:Fire(p, kind)
     local desktop = playerGui:FindFirstChild("IngredientPickupPromptDisplay")
     check(
-        desktop:FindFirstChild("TouchTarget") == nil and desktop.Size.Y.Scale == 4.6 and desktop.Size.Y.Offset == 0,
+        desktop:FindFirstChild("TouchTarget") == nil and desktop.Size.Y.Scale == 0 and desktop.Size.Y.Offset == 142,
         "desktop/console keep original UI and input row"
     )
     check(desktop.Active, "desktop/console frame retains input")
