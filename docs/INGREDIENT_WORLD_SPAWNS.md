@@ -10,7 +10,7 @@ Model, add it to the BasePart used as the pedestal. Without an attachment, the t
 appears three studs above the marker's highest point in world space, even when
 the marker is rotated. This controls only the countdown placement. Apple and
 Green Apple spots on or under a fixture named `BunoidSpawner` skip the countdown.
-Countdowns and ingredient pickup cards use fixed pixel dimensions.
+Countdowns and ingredient pickup cards use fixed pixel dimensions. When countdowns overlap on screen, the nearest marker takes priority.
 
 ## Architecture and migration
 

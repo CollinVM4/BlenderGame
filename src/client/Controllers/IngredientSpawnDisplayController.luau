@@ -11,16 +11,25 @@ local RadialProgress = require(script.Parent.Parent.UI.RadialProgress)
 local Controller = {}
 local TAG = "IngredientSpawnDisplay"
 local COUNTDOWN_DISTANCE = 240
+local COUNTDOWN_WIDTH = 64
+local COUNTDOWN_HEIGHT = 46
+
+type Display = {
+    Root: Frame,
+    Update: (Camera?, number) -> number?,
+    Distance: number,
+    Order: number,
+}
 
 local function createDisplay(
     anchor: Attachment,
     marker: BasePart,
     overlay: ScreenGui,
     player: Player
-): ((Camera?, number) -> (), () -> ())
+): (Frame, (Camera?, number) -> number?)
     local countdown = Instance.new("Frame")
     countdown.Name = "RespawnCountdown"
-    countdown.Size = UDim2.fromOffset(64, 46)
+    countdown.Size = UDim2.fromOffset(COUNTDOWN_WIDTH, COUNTDOWN_HEIGHT)
     countdown.AnchorPoint = Vector2.new(0.5, 0.5)
     countdown.BackgroundTransparency = 1
     countdown.Visible = false
@@ -55,12 +64,12 @@ local function createDisplay(
     rayParams.FilterType = Enum.RaycastFilterType.Exclude
     local nextOcclusionCheck = 0
     local unobstructed = false
-    local function update(camera: Camera?, now: number)
+    local function update(camera: Camera?, now: number): number?
         local deadline = anchor:GetAttribute("RespawnAt")
         if not camera or typeof(deadline) ~= "number" or deadline <= 0 then
             countdown.Visible = false
             nextOcclusionCheck = 0
-            return
+            return nil
         end
 
         local origin, offset = TimerOrigin.Resolve(marker)
@@ -68,10 +77,11 @@ local function createDisplay(
         local cameraPosition = camera.CFrame.Position
         local direction = position - cameraPosition
         local point, onScreen = camera:WorldToScreenPoint(position)
-        if direction.Magnitude > COUNTDOWN_DISTANCE or not onScreen or point.Z <= 0 then
+        local distance = direction.Magnitude
+        if distance > COUNTDOWN_DISTANCE or not onScreen or point.Z <= 0 then
             countdown.Visible = false
             nextOcclusionCheck = 0
-            return
+            return nil
         end
 
         if now >= nextOcclusionCheck then
@@ -90,15 +100,16 @@ local function createDisplay(
             end
         end
 
-        if unobstructed then
-            countdown.Position = UDim2.fromOffset(math.round(point.X), math.round(point.Y))
+        if not unobstructed then
+            countdown.Visible = false
+            return nil
         end
-        countdown.Visible = unobstructed
+
+        countdown.Position = UDim2.fromOffset(math.round(point.X), math.round(point.Y))
+        return distance
     end
 
-    return update, function()
-        countdown:Destroy()
-    end
+    return countdown, update
 end
 
 function Controller.Init()
@@ -109,7 +120,10 @@ function Controller.Init()
     overlay.ResetOnSpawn = false
     overlay.Parent = player:WaitForChild("PlayerGui")
 
-    local displays: { [Instance]: { Update: (Camera?, number) -> (), Cleanup: () -> () } } = {}
+    local displays: { [Instance]: Display } = {}
+    local candidates: { Display } = {}
+    local shown: { Frame } = {}
+    local order = 0
     local function add(instance: Instance)
         local marker = instance.Parent
         if displays[instance] or not instance:IsA("Attachment") or not marker or not marker:IsA("BasePart") then
@@ -118,8 +132,9 @@ function Controller.Init()
         if not TimerOrigin.ShouldDisplay(marker) then
             return
         end
-        local update, cleanup = createDisplay(instance, marker, overlay, player)
-        displays[instance] = { Update = update, Cleanup = cleanup }
+        local root, update = createDisplay(instance, marker, overlay, player)
+        order += 1
+        displays[instance] = { Root = root, Update = update, Distance = math.huge, Order = order }
     end
 
     CollectionService:GetInstanceAddedSignal(TAG):Connect(add)
@@ -127,7 +142,7 @@ function Controller.Init()
         local display = displays[instance]
         if display then
             displays[instance] = nil
-            display.Cleanup()
+            display.Root:Destroy()
         end
     end)
     for _, instance in CollectionService:GetTagged(TAG) do
@@ -137,8 +152,41 @@ function Controller.Init()
     RunService:BindToRenderStep("IngredientRespawnTimers", Enum.RenderPriority.Camera.Value + 1, function()
         local camera = workspace.CurrentCamera
         local now = workspace:GetServerTimeNow()
+        table.clear(candidates)
+        table.clear(shown)
         for _, display in displays do
-            display.Update(camera, now)
+            local distance = display.Update(camera, now)
+            if distance then
+                display.Distance = distance
+                table.insert(candidates, display)
+            end
+        end
+
+        -- When markers converge on screen, overlapping digits can look like one larger label.
+        table.sort(candidates, function(a, b)
+            if a.Distance == b.Distance then
+                return a.Order < b.Order
+            end
+            return a.Distance < b.Distance
+        end)
+        for _, display in candidates do
+            local root = display.Root
+            local position = root.Position
+            local visible = true
+            for _, other in shown do
+                local otherPosition = other.Position
+                if
+                    math.abs(position.X.Offset - otherPosition.X.Offset) < COUNTDOWN_WIDTH
+                    and math.abs(position.Y.Offset - otherPosition.Y.Offset) < COUNTDOWN_HEIGHT
+                then
+                    visible = false
+                    break
+                end
+            end
+            root.Visible = visible
+            if visible then
+                table.insert(shown, root)
+            end
         end
     end)
 end

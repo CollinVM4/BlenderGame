@@ -134,6 +134,24 @@ check(
         and digits.TextScaled == false,
     "camera zoom changes screen position while keeping frame and digits at fixed pixel dimensions"
 )
+local ticker = countdown:FindFirstChild("RespawnTicker")
+check(ticker.Size.X.Offset == 16 and ticker.Size.Y.Offset == 16, "radial retains its fixed pixel dimensions")
+
+local neighbor = instance("Part")
+neighbor.Name, neighbor.Parent = "Neighbor", workspaceFake
+neighbor.Position = vec(0, 0, 10)
+local neighborAnchor = display(neighbor)
+local neighborCountdown = overlay:GetChildren()[2]
+render()
+check(neighborCountdown.Visible and not countdown.Visible, "overlapping timers give the nearer marker priority")
+
+camera.WorldToScreenPoint = function(_, position)
+    return vec(460 + position.Z * 8, 220, 70), true
+end
+render()
+check(countdown.Visible and neighborCountdown.Visible, "both fixed-size timers return when their projections separate")
+removed:Fire(neighborAnchor)
+
 camera.CFrame = frame(0, 0, 241)
 render()
 check(not countdown.Visible, "countdown is culled beyond its draw distance")
