@@ -12,7 +12,10 @@ local Intro = {
     OpeningImageId = "",
     DropAt = DROP_AT,
     LandAt = LAND_AT,
-    FinishAt = LAND_AT + 0.55,
+    FinishAt = LAND_AT + 1.85,
+    GraphemesPerSecond = 29,
+    FallCaption = "ALWAYS READ THE TERMS & CONDITIONS!",
+    LandingCaption = "Guess I'm selling smoothies.",
 }
 
 function Intro.DropProgress(elapsed: number): number

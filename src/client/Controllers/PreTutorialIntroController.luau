@@ -7,7 +7,7 @@ local Intro = require(game:GetService("ReplicatedStorage").Shared.Constants.PreT
 local Controller = {}
 local RENDER_STEP = "PreTutorialIntro"
 
-local function buildPlaceholder(playerGui: PlayerGui): (ScreenGui, ImageLabel)
+local function buildOverlay(playerGui: PlayerGui): (ScreenGui, ImageLabel, TextLabel)
     local layer = Instance.new("ScreenGui")
     layer.Name, layer.DisplayOrder, layer.ResetOnSpawn = "PreTutorialIntro", 75, false
     layer.IgnoreGuiInset = true
@@ -18,8 +18,27 @@ local function buildPlaceholder(playerGui: PlayerGui): (ScreenGui, ImageLabel)
     card.Image, card.ScaleType = Intro.OpeningImageId, Enum.ScaleType.Fit
     card.Active = true
     card.Parent = layer
+    local caption = Instance.new("TextLabel")
+    caption.Name, caption.AutoLocalize = "Caption", false
+    caption.AnchorPoint, caption.Position = Vector2.new(0.5, 1), UDim2.fromScale(0.5, 0.86)
+    caption.Size, caption.BackgroundTransparency = UDim2.fromScale(0.86, 0.18), 1
+    caption.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
+    caption.TextScaled, caption.TextWrapped = true, true
+    caption.Text, caption.MaxVisibleGraphemes = Intro.FallCaption, 0
+    caption.TextColor3 = Color3.new(1, 1, 1)
+    caption.Visible = false
+    caption.Parent = layer
+
+    local size = Instance.new("UITextSizeConstraint")
+    size.MaxTextSize = 48
+    size.Parent = caption
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color, stroke.Thickness = Color3.fromRGB(16, 13, 15), 3
+    stroke.Parent = caption
+
     layer.Parent = playerGui
-    return layer, card
+    return layer, card, caption
 end
 
 function Controller.Init()
@@ -58,7 +77,8 @@ function Controller.Init()
             return
         end
 
-        local layer, card = buildPlaceholder(playerGui)
+        local layer, card, caption = buildOverlay(playerGui)
+        local showingLandingCaption = false
         local previousCameraType = camera.CameraType
         local pivotOffset = root.CFrame:ToObjectSpace(character:GetPivot())
         local airborneOffset = landing:VectorToWorldSpace(Vector3.new(12, 8, 20))
@@ -76,6 +96,14 @@ function Controller.Init()
             camera.CFrame = CFrame.lookAt(eye, aim)
             camera.Focus = CFrame.new(aim)
             card.Visible = elapsed < Intro.DropAt
+            caption.Visible = not card.Visible
+            if elapsed >= Intro.LandAt and not showingLandingCaption then
+                showingLandingCaption = true
+                caption.Text = Intro.LandingCaption
+                caption.TextColor3 = Color3.fromRGB(255, 218, 131)
+            end
+            local captionStart = if showingLandingCaption then Intro.LandAt else Intro.DropAt
+            caption.MaxVisibleGraphemes = math.max(0, math.floor((elapsed - captionStart) * Intro.GraphemesPerSecond))
         end
 
         stop = function()
