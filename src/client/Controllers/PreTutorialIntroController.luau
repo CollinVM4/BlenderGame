@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local Intro = require(game:GetService("ReplicatedStorage").Shared.Constants.PreTutorialIntro)
 local Music = require(script.Parent.MusicController)
+local CheckoutView = require(script.Parent.Parent.UI.PreTutorialCheckout)
 
 local Controller = {}
 local RENDER_STEP = "PreTutorialIntro"
@@ -98,11 +99,33 @@ function Controller.Init()
     local typing = sound("IntroTypewriter", Intro.TypewriterId, 0.32, true)
     local impact = sound("IntroImpact", Intro.LandingId, 0.48, false)
     local music = sound("IntroMusic", Intro.MusicId, 0, false)
+    local checkoutCues = {
+        { At = Intro.Checkout.DeclinedAt, Sound = sound("CheckoutDeclined", Intro.Checkout.DeclineId, 0.28, false) },
+        { At = Intro.Checkout.TapAt, Sound = sound("CheckoutTap", Intro.Checkout.TapId, 0.24, false) },
+        { At = Intro.Checkout.ConfirmedAt, Sound = sound("CheckoutConfirmed", Intro.Checkout.ConfirmId, 0.3, false) },
+    }
     task.spawn(function()
+        local assets: { Instance | string } = { typing, impact, music }
+        for _, cue in checkoutCues do
+            table.insert(assets, cue.Sound)
+        end
+        for _, uri in Intro.Checkout.Artwork do
+            if type(uri) == "string" and uri ~= "" then
+                table.insert(assets, uri)
+            end
+        end
         pcall(function()
-            ContentProvider:PreloadAsync({ typing, impact, music })
+            ContentProvider:PreloadAsync(assets)
         end)
     end)
+
+    local function setTyping(wanted: boolean)
+        if wanted and not typing.IsPlaying then
+            typing:Play()
+        elseif not wanted and typing.IsPlaying then
+            typing:Stop()
+        end
+    end
 
     local activeCharacter: Model? = nil
     local attributeConnection: RBXScriptConnection? = nil
@@ -125,6 +148,8 @@ function Controller.Init()
             return
         end
         local layer, veil, line, stroke, streaks = buildOverlay(playerGui)
+        local updateCheckout = CheckoutView.Create(layer)
+        local nextCheckoutCue = 1
         local previousType, previousFov = camera.CameraType, camera.FieldOfView
         camera.CameraType = Enum.CameraType.Scriptable
         local beatIndex, graphemeCount = 0, 0
@@ -132,6 +157,9 @@ function Controller.Init()
         stop = function()
             RunService:UnbindFromRenderStep(RENDER_STEP)
             typing:Stop()
+            for _, cue in checkoutCues do
+                cue.Sound:Stop()
+            end
             layer:Destroy()
             if camera.CameraType == Enum.CameraType.Scriptable then
                 camera.FieldOfView = previousFov
@@ -151,6 +179,20 @@ function Controller.Init()
                 if stop then
                     stop()
                 end
+                return
+            end
+
+            local checkoutTyping = updateCheckout(elapsed)
+            if elapsed < Intro.DropAt then
+                local cue = checkoutCues[nextCheckoutCue]
+                while cue and elapsed >= cue.At do
+                    if elapsed - cue.At < 0.2 then
+                        cue.Sound:Play()
+                    end
+                    nextCheckoutCue += 1
+                    cue = checkoutCues[nextCheckoutCue]
+                end
+                setTyping(checkoutTyping)
                 return
             end
 
@@ -211,11 +253,9 @@ function Controller.Init()
             if beat then
                 local count = math.min(graphemeCount, math.floor((elapsed - beat.At) * Intro.GraphemesPerSecond) + 1)
                 line.MaxVisibleGraphemes = count
-                if count < graphemeCount and not typing.IsPlaying then
-                    typing:Play()
-                elseif count >= graphemeCount and typing.IsPlaying then
-                    typing:Stop()
-                end
+                setTyping(count < graphemeCount)
+            else
+                setTyping(false)
             end
         end)
     end
