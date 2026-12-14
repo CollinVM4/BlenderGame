@@ -119,6 +119,7 @@ function InventoryService.GetCarryCount(player: Player): number
 end
 function InventoryService.GetCarryCapacity(player: Player): number
     return Upgrades.CarryCapacity[deps.PlayerDataService.GetUpgrade(player, "CarryCapacity")].Value
+        + (tonumber(player:GetAttribute("PetSlots")) or 0)
 end
 local function syncHeld(player: Player)
     -- These attributes describe the action target, including unequipped ingredient fallback.
@@ -135,6 +136,12 @@ local function syncHeld(player: Player)
     player:SetAttribute("HasSmoothie", hasSmoothie)
     player:SetAttribute("CarryCount", InventoryService.GetCarryCount(player))
     CarryPresentation.RefreshValue(player, stack or {})
+    if deps.PetService then
+        deps.PetService.RefreshSpeed(player)
+    end
+end
+function InventoryService.RefreshCarry(player: Player)
+    syncHeld(player)
 end
 local function removeAt(player: Player, index: number?)
     local stack = held[player]

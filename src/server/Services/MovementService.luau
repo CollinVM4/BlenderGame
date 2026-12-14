@@ -96,6 +96,7 @@ function MovementService.RefreshPlayer(player: Player)
     local effectiveJump = if debugLevels.Jump ~= nil then debugLevels.Jump + 1 else jumpIndex
     local effectiveStamina = if debugLevels.SprintStamina ~= nil then debugLevels.SprintStamina + 1 else staminaIndex
     local speed = Upgrades.MovementSpeed[effectiveSpeed].Value
+        * (1 + (tonumber(player:GetAttribute("PetSpeed")) or 0) / 100)
     resolved[player] = {
         BaseWalkSpeed = speed,
         SprintWalkSpeed = speed * SprintConfig.SPRINT_SPEED_MULTIPLIER,

@@ -38,11 +38,29 @@ function Presentation.RefreshValue(player: Player, stack: { any })
     end
     local total, height = 0, 0
     local hasIngredient = false
-    for _, item in stack do
+    local base = tonumber(player:GetAttribute("CarryCapacity")) or 3
+    local slots = tonumber(player:GetAttribute("PetSlots")) or 0
+    local petHeight = 0
+    for index, item in stack do
         if not item.Smoothie then
+            -- Keep the original C0 and removal shifts intact. C1 offsets only the overflow.
+            local onPet = index > base and index <= base + slots
+            local anchor = item.VisualHost and item.VisualHost:FindFirstChild("CarryAnchor")
+            local weld = anchor and anchor:FindFirstChild("OverheadCarry")
+            if weld and weld:IsA("Weld") then
+                local delta = if onPet
+                    then CFrame.new(2.7, -0.1 - headTop(root) - height, 2.4 + Config.ForwardOffset)
+                    else CFrame.new(0, -petHeight, 0)
+                weld.C1 = weld.C0:ToObjectSpace(delta:ToObjectSpace(weld.C0))
+            end
+            if onPet then
+                petHeight += item.Height
+            end
             hasIngredient = true
             total += Item.GetIngredientValue(item.Item, workspace:GetServerTimeNow())
-            height += item.Height
+            if not onPet then
+                height += item.Height
+            end
         end
     end
     if not hasIngredient then

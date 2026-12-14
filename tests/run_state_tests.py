@@ -126,6 +126,7 @@ SUITES = {
     "carry-input": ("integration", ("fixtures/carry.luau", "carry_input.spec.luau")),
     "ingredient-slots": ("integration", ("fixtures/smoothie.luau", "ingredient_slots.spec.luau")),
     "carry": ("state", ("fixtures/carry.luau", "ingredient_carry.spec.luau")),
+    "pets": ("integration", ("fixtures/carry.luau", "pets.spec.luau")),
     "stash": ("state", ("stash_interaction.spec.luau",)),
     "stash-integration": ("integration", ("fixtures/smoothie.luau", "stash_integration.spec.luau")),
     "smoothie-world": ("state", ("fixtures/smoothie.luau", "smoothie_world.spec.luau")),

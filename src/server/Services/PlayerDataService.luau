@@ -168,6 +168,9 @@ function PlayerDataService.IncrementStat(player: Player, id: string)
     local stats = data(player).Stats :: any
     assert(stats[id] ~= nil, "Unknown stat")
     stats[id] += 1
+    if id == "CustomersServed" then
+        player:SetAttribute("PetServes", stats[id])
+    end
 end
 function PlayerDataService.RemovePlayer(player: Player)
     -- TODO: persist a snapshot before releasing state; no DataStore writes in this skeleton.

@@ -9,6 +9,7 @@ local services: { [string]: any } = {
     AnnouncementService = require(script.Services.AnnouncementService),
     DiscoveryService = require(script.Services.DiscoveryService),
     PlayerDataService = require(script.Services.PlayerDataService),
+    PetService = require(script.Services.PetService),
     MovementService = require(script.Services.MovementService),
     RagdollService = require(script.Services.RagdollService),
     UnstuckService = require(script.Services.UnstuckService),
@@ -143,6 +144,7 @@ for _, name in
 do
     services[name].Init(services)
 end
+services.PetService.Init(services)
 services.WingsService.Init(services)
 services.CashBoostService.Init(services)
 services.FreezeStatusService.Init(services)
@@ -174,6 +176,7 @@ local function addPlayer(player: Player)
     services.WingsService.AddPlayer(player)
     services.IceGunService.AddPlayer(player)
     services.InventoryService.AddPlayer(player)
+    services.PetService.AddPlayer(player)
     services.GameService.AddPlayer(player)
     local function onCharacterAdded(character: Model)
         services.LockBaseService.ApplyCharacter(player, character)
