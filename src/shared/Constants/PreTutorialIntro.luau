@@ -16,6 +16,7 @@ local Intro = {
     GraphemesPerSecond = 29,
     FallCaption = "ALWAYS READ THE TERMS & CONDITIONS!",
     LandingCaption = "Guess I'm selling smoothies.",
+    LandingSoundId = "rbxassetid://82560925076544",
 }
 
 function Intro.DropProgress(elapsed: number): number

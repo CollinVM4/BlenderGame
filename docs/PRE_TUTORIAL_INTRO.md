@@ -1,6 +1,6 @@
 # Pre-tutorial intro
 
-First arrival shows a short blank placeholder, then the character drops in from the sky. “ALWAYS READ THE TERMS & CONDITIONS!” types out during the fall. “Guess I’m selling smoothies.” starts at touchdown, then the normal tutorial takes over. The captions are silent.
+First arrival shows a short blank placeholder, then the character drops in from the sky. “ALWAYS READ THE TERMS & CONDITIONS!” types out during the fall. “Guess I’m selling smoothies.” starts at touchdown, then the normal tutorial takes over. Wind streaks appear during the drop. A dust puff and a single thud mark touchdown. The opening card and captions are silent.
 
 The placeholder lives in the intro overlay. Set `OpeningImageId` in `src/shared/Constants/PreTutorialIntro.luau` to preview an image in that slot. The full illustrated sequence can be added there when the artwork is ready.
 

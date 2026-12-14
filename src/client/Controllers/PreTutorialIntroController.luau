@@ -1,13 +1,15 @@
 --!strict
 local ContentProvider = game:GetService("ContentProvider")
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local Intro = require(game:GetService("ReplicatedStorage").Shared.Constants.PreTutorialIntro)
 
 local Controller = {}
 local RENDER_STEP = "PreTutorialIntro"
 
-local function buildOverlay(playerGui: PlayerGui): (ScreenGui, ImageLabel, TextLabel)
+local function buildOverlay(playerGui: PlayerGui)
     local layer = Instance.new("ScreenGui")
     layer.Name, layer.DisplayOrder, layer.ResetOnSpawn = "PreTutorialIntro", 75, false
     layer.IgnoreGuiInset = true
@@ -18,7 +20,20 @@ local function buildOverlay(playerGui: PlayerGui): (ScreenGui, ImageLabel, TextL
     card.Image, card.ScaleType = Intro.OpeningImageId, Enum.ScaleType.Fit
     card.Active = true
     card.Parent = layer
+    local streaks = {}
+    local random = Random.new(741)
+    for index = 1, 18 do
+        local angle = (index + random:NextNumber(-0.35, 0.35)) * math.pi * 2 / 18
+        local frame = Instance.new("Frame")
+        frame.AnchorPoint, frame.BorderSizePixel = Vector2.new(0.5, 0.5), 0
+        frame.BackgroundColor3 = Color3.fromRGB(235, 247, 255)
+        frame.Visible = false
+        frame.Parent = layer
+        table.insert(streaks, { Frame = frame, Angle = angle, Phase = random:NextNumber() })
+    end
+
     local caption = Instance.new("TextLabel")
+    caption.ZIndex = 2
     caption.Name, caption.AutoLocalize = "Caption", false
     caption.AnchorPoint, caption.Position = Vector2.new(0.5, 1), UDim2.fromScale(0.5, 0.86)
     caption.Size, caption.BackgroundTransparency = UDim2.fromScale(0.86, 0.18), 1
@@ -38,19 +53,48 @@ local function buildOverlay(playerGui: PlayerGui): (ScreenGui, ImageLabel, TextL
     stroke.Parent = caption
 
     layer.Parent = playerGui
-    return layer, card, caption
+    return layer, card, caption, streaks
+end
+
+local function landingDust(character: Model, landing: Vector3)
+    local ray = RaycastParams.new()
+    ray.FilterDescendantsInstances = { character }
+    ray.RespectCanCollide = true
+    local ground = workspace:Raycast(landing, Vector3.new(0, -9, 0), ray)
+    local anchor = Instance.new("Part")
+    anchor.Size, anchor.Transparency = Vector3.one, 1
+    anchor.Anchored, anchor.CanTouch, anchor.CanQuery, anchor.CanCollide = true, false, false, false
+    anchor.Position = if ground then ground.Position + Vector3.new(0, 0.1, 0) else landing - Vector3.new(0, 2.5, 0)
+    anchor.Parent = workspace
+    local dust = Instance.new("ParticleEmitter")
+    dust.Enabled, dust.Rate = false, 0
+    dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
+    dust.Color = ColorSequence.new(Color3.fromRGB(255, 226, 177))
+    dust.Transparency = NumberSequence.new(0.35, 1)
+    dust.Size = NumberSequence.new(1, 4)
+    dust.Lifetime, dust.Speed = NumberRange.new(0.32, 0.58), NumberRange.new(10, 17)
+    dust.SpreadAngle = Vector2.new(180, 180)
+    dust.Acceleration, dust.Drag = Vector3.new(0, 5, 0), 4
+    dust.Parent = anchor
+    dust:Emit(22)
+    Debris:AddItem(anchor, 1)
 end
 
 function Controller.Init()
     local player = Players.LocalPlayer
     local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
-    if Intro.OpeningImageId ~= "" then
-        task.spawn(function()
-            pcall(function()
-                ContentProvider:PreloadAsync({ Intro.OpeningImageId })
-            end)
+    local impact = Instance.new("Sound")
+    impact.Name, impact.SoundId, impact.Volume = "IntroLandingThud", Intro.LandingSoundId, 0.48
+    impact.Parent = SoundService
+    task.spawn(function()
+        local assets: { Instance | string } = { impact }
+        if Intro.OpeningImageId ~= "" then
+            table.insert(assets, Intro.OpeningImageId)
+        end
+        pcall(function()
+            ContentProvider:PreloadAsync(assets)
         end)
-    end
+    end)
 
     local activeCharacter: Model? = nil
     local attributeConnection: RBXScriptConnection? = nil
@@ -77,7 +121,7 @@ function Controller.Init()
             return
         end
 
-        local layer, card, caption = buildOverlay(playerGui)
+        local layer, card, caption, streaks = buildOverlay(playerGui)
         local showingLandingCaption = false
         local previousCameraType = camera.CameraType
         local pivotOffset = root.CFrame:ToObjectSpace(character:GetPivot())
@@ -97,8 +141,29 @@ function Controller.Init()
             camera.Focus = CFrame.new(aim)
             card.Visible = elapsed < Intro.DropAt
             caption.Visible = not card.Visible
+
+            local falling = progress > 0 and progress < 1
+            local speed = math.sin(progress * math.pi) ^ 0.55
+            for _, streak in streaks do
+                local frame = streak.Frame
+                frame.Visible = falling
+                if falling then
+                    local angle = streak.Angle
+                    local travel = ((elapsed - Intro.DropAt) * (0.45 + speed) + streak.Phase) % 1
+                    local radius = 0.22 + travel * 0.48
+                    frame.Position = UDim2.fromScale(0.5 + math.cos(angle) * radius, 0.5 + math.sin(angle) * radius)
+                    frame.Rotation = math.deg(
+                        math.atan2(math.sin(angle) * layer.AbsoluteSize.Y, math.cos(angle) * layer.AbsoluteSize.X)
+                    )
+                    frame.Size = UDim2.fromOffset(12 + travel * 42, 2)
+                    frame.BackgroundTransparency = 1 - speed * math.sin(travel * math.pi) * 0.58
+                end
+            end
+
             if elapsed >= Intro.LandAt and not showingLandingCaption then
                 showingLandingCaption = true
+                landingDust(character, landing.Position)
+                impact:Play()
                 caption.Text = Intro.LandingCaption
                 caption.TextColor3 = Color3.fromRGB(255, 218, 131)
             end
@@ -108,6 +173,7 @@ function Controller.Init()
 
         stop = function()
             RunService:UnbindFromRenderStep(RENDER_STEP)
+            impact:Stop()
             layer:Destroy()
             if camera.CameraType == Enum.CameraType.Scriptable then
                 camera.CameraType = previousCameraType
