@@ -153,16 +153,18 @@ check(
     "Steak retains its rarity and name card"
 )
 check(
-    label("IngredientName").Font == "GothamBold"
-        and label("IngredientName"):FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize == 1000,
-    "Steak retains large bold lettering"
+    label("IngredientName").Font == "GothamBold" and label("IngredientName").TextSize == style.NameTextSize,
+    "Steak uses the configured fixed text size"
 )
 check(
-    label("IngredientName"):FindFirstChildOfClass("UIStroke"):GetAttribute("WorldThicknessStuds") == 0.05
-        and gui().Size.X.Scale == 10.2
-        and gui().Size.X.Offset == 0,
-    "Steak outline and card width uses larger stud frame"
+    label("IngredientName"):FindFirstChildOfClass("UIStroke").Thickness == style.TextStrokeThickness
+        and gui().Size.X.Scale == 0
+        and gui().Size.X.Offset == style.BillboardSize.X,
+    "pickup outline and card width use fixed pixels"
 )
+for _, name in { "Rarity", "IngredientName", "IngredientValue", "Action" } do
+    check(label(name).TextScaled == false, name .. " is independent of camera zoom")
+end
 check(
     label("IngredientName").Position.Y.Scale == 30 / style.BillboardSize.Y
         and label("IngredientValue").Position.Y.Scale == 70 / style.BillboardSize.Y

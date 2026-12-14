@@ -23,12 +23,16 @@ for _, sample in { { "Blueberry", 3 }, { "Pear", 12 }, { "Crab", 40 }, { "Melon"
     check(ingredients.GetRecord(spawned[#spawned]).Item.Origin == "Market", "market stock opts into premium provenance")
     setup(market.Claim(owner, pedestal), "claim pedestal stock")
     inventory.ClearHeld(owner)
+    local display = pedestal:FindFirstChild("IngredientSpawnDisplay")
+    check(display:GetAttribute("RespawnAt") == now + sample[2], "market publishes its refill deadline")
+    check(display:GetAttribute("RespawnDuration") == sample[2], "market publishes the full radial fill duration")
     now += sample[2] - 0.01
     market.Step()
     check(pedestal:GetAttribute("StockIngredientId") == nil, "pedestal cannot refill early")
     now += 0.02
     market.Step()
     check(pedestal:GetAttribute("StockIngredientId") == sample[1], "pedestal refills at shared tier or special cadence")
+    check(display:GetAttribute("RespawnAt") == nil, "market clears deadline when stock returns")
     market.Unregister(pedestal)
 end
 local drop = market.SpawnDrop(frame(), "Melon")
@@ -44,7 +48,7 @@ local chunk = assert(loadstring(sources.IngredientSpawnComponent))
 setfenv(
     chunk,
     setmetatable({
-        script = { Parent = { Parent = { Services = { WorldUtil = "WorldUtil" } } } },
+        script = { Parent = { Parent = { Services = parent } } },
         require = function(name)
             return if name == "WorldUtil" then world else loadModule(name)
         end,
@@ -69,6 +73,10 @@ for _, sample in { { "Blueberry", 3 }, { "Pear", 12 }, { "Crab", 40 }, { "Melon"
     check(ingredients.GetRecord(object).Item.Origin == "Market", "ordinary marker creates Market unit")
     object:Destroy()
     check(timers[#timers].Seconds == sample[2], "live world marker uses shared refill and secret exemption")
+    local display = station:FindFirstChild("IngredientSpawnDisplay")
+    check(display:GetAttribute("RespawnAt") == now + sample[2], "world marker publishes the scheduled deadline")
+    timers[#timers].Run()
+    check(display:GetAttribute("RespawnAt") == nil, "world marker clears deadline when stock returns")
     cleanup()
 end
 local announces = 0
@@ -86,6 +94,8 @@ check(
 )
 event:Destroy()
 check(timers[#timers].Seconds >= 240 and timers[#timers].Seconds <= 360, "announced cadence retains authored range")
+local display = station:FindFirstChild("IngredientSpawnDisplay")
+check(display:GetAttribute("RespawnDuration") == timers[#timers].Seconds, "radial uses the sampled event cooldown")
 timers[#timers].Run()
 check(announces == 2, "announced refill still publishes output callback")
 cleanup()

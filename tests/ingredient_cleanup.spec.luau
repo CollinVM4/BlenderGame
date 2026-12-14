@@ -132,7 +132,10 @@ setfenv(
     chunk,
     setmetatable({
         script = { Parent = { Parent = { Services = parent } } },
-        require = function()
+        require = function(name)
+            if name ~= "WorldUtil" then
+                return loadModule(name)
+            end
             return {
                 BindTag = function(_, callback)
                     attach = callback
@@ -158,7 +161,7 @@ attach(marker)
 local previous = stationItem
 advance(start + 1440)
 check(previous.Parent == nil, "frozen untouched station stock participates in sweep")
-advance(start + 1445)
+advance(start + 1440 + loadModule("Economy").RefillSeconds[ingredients.GetDefinition("Dragon_Fruit").JumpLocation])
 check(
     stationItem ~= previous and ingredients.GetRecord(stationItem),
     "station respawns registered stock on existing cooldown"

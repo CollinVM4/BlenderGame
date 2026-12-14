@@ -110,8 +110,7 @@ setfenv(
     setmetatable({
         script = { Parent = { Parent = { Services = parent } } },
         require = function(name)
-            assert(name == "WorldUtil")
-            return world
+            return if name == "WorldUtil" then world else loadModule(name)
         end,
         task = {
             delay = function(seconds, callback)
