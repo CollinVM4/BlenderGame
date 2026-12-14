@@ -54,8 +54,6 @@ return {
     },
     CarryCapacity = {
         { Cost = 0, Value = 3 },
-        { Cost = 30000, Value = 5 },
-        { Cost = 75000, Value = 7 },
     },
     StackSize = { { Cost = 0, Value = 5 }, { Cost = 100000, Value = 10 } },
     BlendSpeed = {

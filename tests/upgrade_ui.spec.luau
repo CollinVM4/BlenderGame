@@ -329,7 +329,6 @@ local statDisplays = {
 }
 local expected = {
     Jump = { "JUMP 0", "JUMP 1", "JUMP 2", "JUMP 3" },
-    CarryCapacity = { "3 ITEMS", "5 ITEMS", "7 ITEMS" },
     Bat = { "NONE", "BAT", "BIG BAT", "GIANT" },
 }
 for _, track in display.Tracks do
@@ -388,14 +387,18 @@ for _, timer in table.clone(timers) do
 end
 view = assert(gui.Resolve(playerGui), "actual exported hierarchy resolves")
 
-for _, id in { "Jump", "Bat", "MovementSpeed", "CarryCapacity", "SprintStamina" } do
+for _, id in { "Jump", "Bat", "MovementSpeed", "SprintStamina" } do
     check(
-        view.Rows[id] ~= nil and view.Rows[id].Purchase.Parent.Name == id .. "CardContent",
-        "all shipped wrapped rows bind"
+        view.Rows[id] ~= nil
+            and (
+                view.Rows[id].Purchase.Parent.Name == id .. "CardContent"
+                or view.Rows[id].Purchase.Parent.Name == id .. "Card"
+            ),
+        "all active rows bind"
     )
 end
 -- Older direct-card exports retain the same row contract.
-do
+if view.Rows.Jump.Purchase.Parent.Name == "JumpCardContent" then
     local content = view.Rows.Jump.Purchase.Parent
     local card = content.Parent
     local controls = table.clone(content.children)
@@ -510,7 +513,7 @@ local function result(id, success, reason)
         MembershipRevision = attributes.PlotMembershipRevision,
     })
 end
-for _, id in { "MovementSpeed", "SprintStamina", "Jump", "CarryCapacity", "Bat" } do
+for _, id in { "MovementSpeed", "SprintStamina", "Jump", "Bat" } do
     local before = #sent
     click(id)
     check(
@@ -602,28 +605,8 @@ check(
 print(string.format("PASS: %d upgrade UI assertions.", count))
 
 result("MovementSpeed", true, "Success")
-click("CarryCapacity")
-check(sent[#sent][2] == "CarryCapacity" and sent[#sent][3] == 2, "carry requests next tier")
-result("CarryCapacity", true, "Success")
-set("CarryCapacityLevel", 1)
-set("CarryCapacity", 5)
-check(view.Rows.CarryCapacity.Current.Text == "5 ITEMS", "carry uses configured item count")
+check(view.Rows.CarryCapacity == nil, "retired capacity upgrade cannot be purchased")
 advance(0.8)
-click("CarryCapacity")
-check(sent[#sent][3] == 3, "carry requests third tier")
-result("CarryCapacity", true, "Success")
-set("CarryCapacityLevel", 2)
-set("CarryCapacity", 7)
-check(
-    view.Rows.CarryCapacity.BuyLabel.Text == "PURCHASED!" and not view.Rows.CarryCapacity.Purchase.Interactable,
-    "final tier success precedes MAX"
-)
-advance(0.8)
-check(
-    view.Rows.CarryCapacity.Current.Text == "7 ITEMS" and view.Rows.CarryCapacity.BuyLabel.Text == "MAX",
-    "carry max UI"
-)
-print("PASS: carry upgrade integration")
 
 set("PlotMembershipRevision", 2)
 check(
@@ -934,8 +917,12 @@ for _, track in display.Tracks do
     card.Name = "Card " .. track.Id
     card.ClassName = "Frame" -- Both prior Frames and current CanvasGroups work.
     local cardContent = card:FindFirstChild(track.Id .. "CardContent")
-    cardContent.attributes.BlenderUI = "Upgrade:" .. track.Id .. "Content"
-    cardContent.Name = "Custom content"
+    if cardContent then
+        cardContent.attributes.BlenderUI = "Upgrade:" .. track.Id .. "Content"
+        cardContent.Name = "Custom content"
+    else
+        cardContent = card
+    end
     local level = cardContent:FindFirstChild("LevelContainer")
     for _, parent in { cardContent, level, cardContent:FindFirstChild("Buy") } do
         for _, control in parent:GetChildren() do

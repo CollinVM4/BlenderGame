@@ -117,13 +117,13 @@ end
 function InventoryService.GetCarryCount(player: Player): number
     return #(held[player] or {})
 end
-function InventoryService.GetCarryCapacity(player: Player): number
-    return Upgrades.CarryCapacity[deps.PlayerDataService.GetUpgrade(player, "CarryCapacity")].Value
-        + (tonumber(player:GetAttribute("PetSlots")) or 0)
+function InventoryService.GetCarryCapacity(_player: Player): number
+    return Upgrades.CarryCapacity[1].Value
 end
 local function syncHeld(player: Player)
     -- These attributes describe the action target, including unequipped ingredient fallback.
     local top = resolveActionItem(player)
+    player:SetAttribute("HelperPassId", if top and top.ItemType == "Ingredient" then top.CarryItemId else nil)
     player:SetAttribute("HeldIngredientId", if top and top.ItemType == "Ingredient" then top.Id else nil)
     player:SetAttribute("HeldItemType", if top then top.ItemType else nil)
     local hasSmoothie = false
@@ -439,14 +439,13 @@ local function equipVisual(
     smoothie: Types.SmoothieData?,
     onCommitted: (() -> ())?,
     announcementOwnership: Types.AnnouncementOwnership?,
-    ingredientItem: Types.IngredientItem?,
-    allowOverfill: boolean?
+    ingredientItem: Types.IngredientItem?
 ): boolean
     local backpack = player:FindFirstChildOfClass("Backpack")
     local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
     local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     if
-        (not allowOverfill and InventoryService.GetCarryCount(player) >= InventoryService.GetCarryCapacity(player))
+        (InventoryService.GetCarryCount(player) >= InventoryService.GetCarryCapacity(player))
         or not backpack
         or not humanoid
         or humanoid.Health <= 0
@@ -582,6 +581,101 @@ local function equipVisual(
     return true
 end
 
+-- Session-only cargo has no Tool, slot or action target in the player's held stack.
+local cargo: { [Player]: { Types.IngredientItem } } = {}
+local displays: { [Player]: Model } = {}
+function InventoryService.RefreshHelper(player: Player)
+    local items = cargo[player] or {}
+    local last = items[#items]
+    player:SetAttribute("HelperCount", #items)
+    player:SetAttribute("HelperTop", if last then last.IngredientId else nil)
+    if displays[player] then
+        displays[player]:Destroy()
+        displays[player] = nil
+    end
+    if #items == 0 then
+        return
+    end
+    local character = player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not root or not root:IsA("BasePart") then
+        return
+    end
+    local host = Instance.new("Model")
+    host.Name = "HelperIngredients"
+    host.Parent = character
+    displays[player] = host
+    local height = 0
+    for _, unit in items do
+        local visual = deps.IngredientService.CreateVisual(unit.IngredientId, unit)
+        if visual then
+            local _, _, size = CarryPresentation.Attach(visual, host, root, height, true)
+            height += size
+        end
+    end
+end
+
+function InventoryService.TransferHelper(
+    player: Player,
+    action: string,
+    slots: number,
+    expectedCount: number,
+    expectedId: number?
+): string
+    local items = cargo[player] or {}
+    local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    if
+        slots <= 0
+        or not humanoid
+        or humanoid.Health <= 0
+        or not MovementService.CanPerformGameplayAction(player)
+        or not carried[player]
+        or preparedGrants[player]
+        or expectedCount ~= #items
+    then
+        return "Try again"
+    end
+    if action == "Pass" then
+        if #items >= slots then
+            return "Helper is full"
+        end
+        local record = resolveActionItem(player)
+        if not record or record.ItemType ~= "Ingredient" or not record.Item or record.CarryItemId ~= expectedId then
+            return "Select an ingredient"
+        end
+        local index = table.find(held[player], record)
+        if not index then
+            return "Try again"
+        end
+        record.Item.AnnouncementOwnership = record.AnnouncementOwnership
+        table.insert(items, record.Item)
+        cargo[player] = items
+        removeAt(player, index)
+    elseif action == "Take" then
+        local unit = items[#items]
+        if not unit then
+            return "Helper is empty"
+        end
+        if InventoryService.GetCarryCount(player) >= InventoryService.GetCarryCapacity(player) then
+            return "Free a hand first"
+        end
+        local visual = deps.IngredientService.CreateVisual(unit.IngredientId, unit)
+        if not visual then
+            return "Try again"
+        end
+        table.remove(items)
+        if not equipVisual(player, unit.IngredientId, visual, nil, nil, unit.AnnouncementOwnership, unit) then
+            table.insert(items, unit)
+            return "Try again"
+        end
+    else
+        return "Unavailable"
+    end
+    InventoryService.RefreshHelper(player)
+    deps.PetService.RefreshSpeed(player)
+    return ""
+end
+
 function InventoryService.GrantSmoothie(player: Player, data: Types.SmoothieData): boolean
     if
         not MovementService.CanPerformGameplayAction(player)
@@ -597,12 +691,12 @@ end
 
 -- Server-only direct reward path. Use the same item identity, geometry and held
 -- stack as a world pickup, without publishing an unclaimed object to Workspace.
-function InventoryService.GrantIngredient(player: Player, id: string, allowOverfill: boolean?): boolean
+function InventoryService.GrantIngredient(player: Player, id: string): boolean
     if
         not MovementService.CanPerformGameplayAction(player)
         or not carried[player]
         or not deps.IngredientService.GetDefinition(id)
-        or (not allowOverfill and InventoryService.GetCarryCount(player) >= InventoryService.GetCarryCapacity(player))
+        or (InventoryService.GetCarryCount(player) >= InventoryService.GetCarryCapacity(player))
     then
         return false
     end
@@ -612,10 +706,10 @@ function InventoryService.GrantIngredient(player: Player, id: string, allowOverf
         return false
     end
     local item = Item.New(id, game:GetService("HttpService"):GenerateGUID(false), "Unknown")
-    return equipVisual(player, id, visual, nil, nil, nil, item, allowOverfill)
+    return equipVisual(player, id, visual, nil, nil, nil, item)
 end
 
--- Validates all non-capacity conditions and builds every visual before the
+-- Validates capacity and gameplay conditions and builds every visual before the
 -- caller commits a pickup. The returned one-shot transaction never yields.
 function InventoryService.PrepareIngredientReward(player: Player, ids: { string }): (() -> boolean)?
     local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -628,6 +722,7 @@ function InventoryService.PrepareIngredientReward(player: Player, ids: { string 
         or humanoid.Health <= 0
         or not root
         or not root:IsA("BasePart")
+        or InventoryService.GetCarryCount(player) + #ids > InventoryService.GetCarryCapacity(player)
         or preparedGrants[player]
     then
         return nil
@@ -678,7 +773,7 @@ function InventoryService.PrepareIngredientReward(player: Player, ids: { string 
         preparedGrants[player] = visuals
         local ok, granted = pcall(function(): boolean
             for _, id in ids do
-                if not InventoryService.GrantIngredient(player, id, true) then
+                if not InventoryService.GrantIngredient(player, id) then
                     return false
                 end
             end
@@ -1707,6 +1802,11 @@ function InventoryService.RequestStash(player: Player, prompt: any, action: any,
     return InventoryService.InteractStash(player, index, owner, part, action)
 end
 function InventoryService.RemovePlayer(player: Player)
+    cargo[player] = nil
+    if displays[player] then
+        displays[player]:Destroy()
+        displays[player] = nil
+    end
     thrownIngredients[player] = nil
     stashRequests[player] = nil
     InventoryService.DropHeld(player)

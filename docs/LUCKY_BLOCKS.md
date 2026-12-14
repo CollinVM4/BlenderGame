@@ -38,11 +38,10 @@ Both lifecycle stages use living, unlocked characters within four studs, polled 
 
 Lucky draws all IDs before validation. InventoryService.PrepareIngredientReward validates gameplay state, carried-state initialization, Backpack, living Humanoid/root, every definition and every authored ingredient template. It builds all visuals before the pickup commits; Lucky does not depend on generated fallback geometry. Missing selected art leaves the prize available until its original expiry, without exclusions or capacity reservations.
 
-The returned one-shot, synchronous transaction calls GrantIngredient(player, id, true). If any grant returns false or throws, it removes only newly added held records and restores the previous selection. Discovery notifications happen only after the entire batch succeeds; notification errors cannot reopen a committed reward. A failed award restores the same PickupId with its original expiry. There are no yielding calls in this grant path.
+The returned one-shot, synchronous transaction calls GrantIngredient(player, id). If any grant returns false or throws, it removes only newly added held records and restores the previous selection. Discovery notifications happen only after the entire batch succeeds; notification errors cannot reopen a committed reward. A failed award restores the same PickupId with its original expiry. There are no yielding calls in this grant path.
 
-GrantIngredient's optional allowOverfill defaults to false and bypasses only its capacity check and the private equipVisual capacity check. Normal ingredient grants, world ingredients, stash withdrawals, world smoothies and GrantSmoothie retain their capacity gates. New ingredient records have Origin Unknown; Lucky never calls GrantSmoothie. Purchased carry capacity is unchanged.
+Ingredient rewards respect the three-slot player limit. A full pack needs three free slots. The pickup remains available until claimed or expired. New records have Unknown origin. Players may explicitly pass them to an equipped helper after claiming.
 
-The carry audit found native Backpack selection, ThrowHeld, overhead stacking, actual CarryCount publication, smoothie serving and storage already iterate/use the full held stack without carry-capacity truncation. Store checks stash-slot capacity. No custom hotbar, expiry, overfill UI or count clamp was added. The extra private equipVisual gate was the only overfill blocker changed.
 
 ## Personal claim feedback
 

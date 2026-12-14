@@ -42,11 +42,7 @@ function Service.RefreshSpeed(player: Player)
     if not state then
         return
     end
-    local bonus = Pets.Bonus(
-        if state.active then state.tier else 0,
-        tonumber(player:GetAttribute("CarryCount")) or 0,
-        tonumber(player:GetAttribute("CarryCapacity")) or 3
-    )
+    local bonus = Pets.Bonus(if state.active then state.tier else 0, tonumber(player:GetAttribute("HelperCount")) or 0)
     if player:GetAttribute("PetSpeed") ~= bonus then
         player:SetAttribute("PetSpeed", bonus)
         deps.MovementService.RefreshPlayer(player)
@@ -79,11 +75,7 @@ end
 function Service.AddPlayer(player: Player)
     local state: State = { tier = 0, active = false, ready = false, last = -1 }
     states[player] = state
-    player:GetAttributeChangedSignal("CarryCapacity"):Connect(function()
-        if states[player] == state then
-            deps.InventoryService.RefreshCarry(player)
-        end
-    end)
+    player:SetAttribute("HelperCount", 0)
     player:SetAttribute("PetServes", 0)
     player:SetAttribute("PetTier", 0)
     player:SetAttribute("PetSlots", 0)
@@ -123,7 +115,7 @@ end
 
 local function request(player: Player, action: string, expected: number, context: any): string
     local state = states[player]
-    if not state or not state.ready or expected ~= state.tier or os.clock() - state.last < 0.35 then
+    if not state or not state.ready or expected ~= state.tier or os.clock() - state.last < 0.15 then
         return "Try again"
     end
     state.last = os.clock()
@@ -140,14 +132,17 @@ local function request(player: Player, action: string, expected: number, context
             return if reason == "InsufficientCash" then "Need more cash" else "Check your plot"
         end
         save(player, nextTier)
-    elseif action == "Rest" and state.active then
-        if
-            not Pets.CanRest(
-                deps.InventoryService.GetCarryCount(player),
-                tonumber(player:GetAttribute("CarryCapacity")) or 3
-            )
-        then
-            return "Empty the extra slots first"
+    elseif (action == "Pass" or action == "Take") and state.active and type(context) == "table" then
+        return deps.InventoryService.TransferHelper(
+            player,
+            action,
+            Pets.Tiers[state.tier].Slots,
+            context.Count,
+            context.ItemId
+        )
+    elseif action == "Unequip" and state.active then
+        if player:GetAttribute("HelperCount") ~= 0 then
+            return "Take everything out first"
         end
         state.active = false
     elseif action == "Equip" and state.tier > 0 then

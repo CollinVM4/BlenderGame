@@ -38,29 +38,11 @@ function Presentation.RefreshValue(player: Player, stack: { any })
     end
     local total, height = 0, 0
     local hasIngredient = false
-    local base = tonumber(player:GetAttribute("CarryCapacity")) or 3
-    local slots = tonumber(player:GetAttribute("PetSlots")) or 0
-    local petHeight = 0
-    for index, item in stack do
+    for _, item in stack do
         if not item.Smoothie then
-            -- Keep the original C0 and removal shifts intact. C1 offsets only the overflow.
-            local onPet = index > base and index <= base + slots
-            local anchor = item.VisualHost and item.VisualHost:FindFirstChild("CarryAnchor")
-            local weld = anchor and anchor:FindFirstChild("OverheadCarry")
-            if weld and weld:IsA("Weld") then
-                local delta = if onPet
-                    then CFrame.new(2.7, -0.1 - headTop(root) - height, 2.4 + Config.ForwardOffset)
-                    else CFrame.new(0, -petHeight, 0)
-                weld.C1 = weld.C0:ToObjectSpace(delta:ToObjectSpace(weld.C0))
-            end
-            if onPet then
-                petHeight += item.Height
-            end
             hasIngredient = true
             total += Item.GetIngredientValue(item.Item, workspace:GetServerTimeNow())
-            if not onPet then
-                height += item.Height
-            end
+            height += item.Height
         end
     end
     if not hasIngredient then
@@ -134,11 +116,15 @@ function Presentation.Attach(
     visual: Instance,
     host: Instance,
     root: BasePart,
-    stackHeight: number?
+    stackHeight: number?,
+    helper: boolean?
 ): (CFrame, () -> (), number, (number) -> ())
     local ingredientRoot = WorldUtil.Part(visual)
     assert(ingredientRoot, "Carried ingredient needs a BasePart")
     local offset, height = Presentation.Offset(visual, root, stackHeight)
+    if helper then
+        offset = CFrame.new(2.7, -headTop(root) - Config.HeightAboveHead, 2.4 + Config.ForwardOffset) * offset
+    end
     local physical = visual :: any
     local rootToPivot = ingredientRoot.CFrame:ToObjectSpace(physical:GetPivot())
     physical:PivotTo(root.CFrame * offset * rootToPivot)

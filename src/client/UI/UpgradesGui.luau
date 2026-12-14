@@ -61,6 +61,12 @@ local function resolveDesktop(root: ScreenGui, desktop: Instance): View?
     local contentById: { [string]: Instance? } = {}
     for id, name in cards do
         local card = Registry.Child(list, "Upgrade:" .. id, { name }, "GuiObject")
+        if id == "CarryCapacity" then
+            if card and card:IsA("GuiObject") then
+                card.Visible = false
+            end
+            continue
+        end
         cardById[id] = card :: GuiObject?
         local cardContent = Registry.Child(card, "Upgrade:" .. id .. "Content", { name .. "Content" }, "GuiObject")
             or card
@@ -224,7 +230,7 @@ function Gui.Observe(playerGui: PlayerGui, changed: (View?) -> (), purchase: (st
             if not nextView.Cash then
                 table.insert(issues, "TOP.CashDisplay.Cash/{Coins}")
             end
-            for _, id in { "Jump", "Bat", "MovementSpeed", "CarryCapacity", "SprintStamina" } do
+            for _, id in { "Jump", "Bat", "MovementSpeed", "SprintStamina" } do
                 if not nextView.Rows[id] then
                     table.insert(issues, cards[id] .. " (card or required control)")
                 end
