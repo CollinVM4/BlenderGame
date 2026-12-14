@@ -1,3 +1,7 @@
+task.spawn(function()
+    require(script.Controllers.PreTutorialIntroController).Init()
+end)
+
 -- Mobile input and inventory UI subscribe before unrelated controllers can yield.
 for _, controller in
     {

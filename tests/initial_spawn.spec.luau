@@ -240,3 +240,47 @@ local assignedMarker = replacementPlot:FindFirstChild("PlotIdentity"):FindFirstC
 assignedMarker:Destroy()
 local noMarker = respawn(g)
 check(noMarker.Position.X == 0, "assigned plot without marker never routes to an unrelated available plot")
+
+-- Hold the intro at its yield point to verify the bootstrap handoff on first arrival and reset.
+local scenes, handoffs = 0, 0
+spawn.Init({
+    TycoonService = authority,
+    PreTutorialIntroService = {
+        Play = function()
+            scenes += 1
+            coroutine.yield()
+        end,
+    },
+})
+local function ready()
+    handoffs += 1
+end
+local function beginArrival()
+    local p = instance("Player")
+    p.Parent = workspaceFake
+    local character = replacement(p)
+    local thread
+    local spawnTask = env.task.spawn
+    env.task.spawn = function(fn)
+        thread = coroutine.create(fn)
+        setup(coroutine.resume(thread), "first arrival starts")
+    end
+    spawn.ApplyCharacter(p, character, ready)
+    env.task.spawn = spawnTask
+    return p, thread
+end
+
+local newcomer, intro = beginArrival()
+check(scenes == 1 and handoffs == 0, "tutorial waits for the first-arrival scene")
+setup(coroutine.resume(intro), "intro finishes")
+check(handoffs == 1, "finishing the intro releases the tutorial")
+spawn.ApplyCharacter(newcomer, replacement(newcomer), ready)
+flush()
+check(scenes == 1 and handoffs == 2, "respawn hands off immediately without replaying the intro")
+
+local resetting, interrupted = beginArrival()
+local nextCharacter = replacement(resetting)
+spawn.ApplyCharacter(resetting, nextCharacter, ready)
+flush()
+setup(coroutine.resume(interrupted), "interrupted intro returns")
+check(scenes == 2 and handoffs == 3, "reset only hands off the current character")
