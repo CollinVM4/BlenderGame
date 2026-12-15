@@ -43,9 +43,13 @@ def load_prepared_export(section=None):
             child(music, control, {"TextButton", "ImageButton"})
         child(music, "Slider")
     elif section == "Upgrades":
+        if any(name(i) == "Be a Blender! DesktopContent" for i in desktop.findall("Item")):
+            desktop = child(desktop, "Be a Blender! DesktopContent")
         cards = child(child(child(desktop, "Upgrades"), "UpgradeScroll"), "UpgradeList")
         for name_ in ("JumpCard", "BatCard", "MovementSpeedCard", "CarryCapacityCard", "SprintStaminaCard"):
-            content = child(child(cards, name_), name_ + "Content", {"Frame", "CanvasGroup"})
+            content = child(cards, name_)
+            if any(name(i) == name_ + "Content" for i in content.findall("Item")):
+                content = child(content, name_ + "Content", {"Frame", "CanvasGroup"})
             child(content, "Buy", {"TextButton", "ImageButton"})
     else:
         raise ValueError(section)

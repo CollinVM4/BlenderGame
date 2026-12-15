@@ -95,7 +95,7 @@ bind = function(model: Model)
         talkDeadlines[player] = now + 1
         busy[player] = true
         local ok, line = pcall(Logic.TryReward, deadlines, player, now, function()
-            return inventory.GetCarryCount(player) < inventory.GetCarryCapacity(player)
+            return inventory.GetFreeIngredientSlots(player) > 0
         end, function()
             return inventory.GrantIngredient(player, Config.ProteinIngredientId)
         end)

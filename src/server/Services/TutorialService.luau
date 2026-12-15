@@ -308,7 +308,14 @@ local function refreshFarm(player: Player, state: State, plot: Instance?, stage:
         player:SetAttribute("FarmTutorialStage", "")
         return
     end
-    if state.FarmStep == 0 and stage == "Complete" and deps.TycoonService.GetCash(player) >= 20000 then
+    local petIntroduced = (tonumber(player:GetAttribute("PetTier")) or 0) > 0
+        or (tonumber(player:GetAttribute("PetServes")) or 5) >= 5
+    if
+        state.FarmStep == 0
+        and stage == "Complete"
+        and petIntroduced
+        and deps.TycoonService.GetCash(player) >= 20000
+    then
         state.FarmStep = 1
     end
     local row = deps.FarmService.GetRowSnapshot(plot, 1)

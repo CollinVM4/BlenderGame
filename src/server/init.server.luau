@@ -9,6 +9,7 @@ local services: { [string]: any } = {
     AnnouncementService = require(script.Services.AnnouncementService),
     DiscoveryService = require(script.Services.DiscoveryService),
     PlayerDataService = require(script.Services.PlayerDataService),
+    PetService = require(script.Services.PetService),
     MovementService = require(script.Services.MovementService),
     RagdollService = require(script.Services.RagdollService),
     UnstuckService = require(script.Services.UnstuckService),
@@ -144,6 +145,7 @@ for _, name in
 do
     services[name].Init(services)
 end
+services.PetService.Init(services)
 services.WingsService.Init(services)
 services.CashBoostService.Init(services)
 services.FreezeStatusService.Init(services)
@@ -175,6 +177,7 @@ local function addPlayer(player: Player)
     services.WingsService.AddPlayer(player)
     services.IceGunService.AddPlayer(player)
     services.InventoryService.AddPlayer(player)
+    services.PetService.AddPlayer(player)
     services.GameService.AddPlayer(player)
     local function onCharacterAdded(character: Model)
         services.LockBaseService.ApplyCharacter(player, character)
@@ -184,6 +187,11 @@ local function addPlayer(player: Player)
         services.PlayerHeadDropService.ApplyCharacter(player, character)
         services.CharacterPhysicsService.ApplyCharacter(player, character, services.RagdollService.PrepareCharacter)
         services.InventoryService.CleanupCharacter(player)
+        task.spawn(function()
+            if character:WaitForChild("HumanoidRootPart", 10) and player.Character == character then
+                services.InventoryService.RefreshHelper(player)
+            end
+        end)
         services.FreezeStatusService.ApplyCharacter(player, character)
         services.IceGunService.ApplyCharacter(player, character)
         services.CombatService.ApplyCharacter(player, character)

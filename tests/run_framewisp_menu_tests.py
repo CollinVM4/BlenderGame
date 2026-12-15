@@ -16,6 +16,10 @@ actions = next(i for i in tree.iter("Item") if i.attrib["class"] == "LocalScript
 source = actions.findtext("./Properties/ProtectedString[@name='Source']")
 external = 'BEGIN BLENDER MAIN MENUS' not in source
 paths = {
+    "PetsController": "src/client/Controllers/PetsController.luau",
+    "Pets": "src/shared/Constants/Pets.luau",
+    "MoneyFormat": "src/shared/MoneyFormat.luau",
+    "HelperButton": "src/client/UI/HelperButton.luau",
     "NotificationBadge": "src/client/UI/NotificationBadge.luau",
     "MenuNotifications": "src/client/UI/MenuNotifications.luau",
     "UpgradeBadgeState": "src/client/UI/UpgradeBadgeState.luau",
@@ -25,7 +29,7 @@ paths = {
     "PanelManager": "src/client/UI/PanelManager.luau",
 }
 bundle = "local sources = {\n" + "\n".join(
-    f"[{json.dumps(name)}] = {json.dumps((root / path).read_text(encoding='utf-8'))},"
+    f"[{json.dumps(name)}] = {json.dumps((root / path).read_text(encoding='utf-8'), ensure_ascii=False)},"
     for name, path in paths.items()
 ) + "\n}\n"
 parents = {child: parent for parent in tree.iter("Item") for child in parent.findall("Item")}

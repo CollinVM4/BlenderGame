@@ -8,6 +8,7 @@ for _, controller in
         script.Controllers.SprintController,
         script.Controllers.CarryInputController,
         script.Controllers.HotbarController,
+        script.Controllers.PetsController,
         script.Controllers.SmoothieRevealController,
     }
 do

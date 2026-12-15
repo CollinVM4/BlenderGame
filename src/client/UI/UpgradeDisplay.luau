@@ -4,7 +4,6 @@ local Upgrades = require(Shared.Constants.Upgrades)
 
 local Display = {}
 Display.Tracks = {
-    { Id = "CarryCapacity", Name = "CARRY CAPACITY", Attribute = "CarryCapacity" },
     { Id = "MovementSpeed", Name = "MOVEMENT SPEED", Attribute = "BaseWalkSpeed" },
     { Id = "SprintStamina", Name = "SPRINT STAMINA", Attribute = "StaminaMax" },
     { Id = "Jump", Name = "JUMP LEVEL", Attribute = "JumpLevel" },

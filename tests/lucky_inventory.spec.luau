@@ -10,25 +10,10 @@ for _ = 1, inventory.GetCarryCapacity(p) do
 end
 local capacity = inventory.GetCarryCapacity(p)
 check(not inventory.GrantIngredient(p, "Apple"), "ordinary direct grant rejects full carry")
-local award = inventory.PrepareIngredientReward(p, { "Apple", "Banana", "Apple" })
-setup(award, "prepare full-capacity PantryPack")
-check(award(), "all three pack units commit at full capacity")
-check(
-    inventory.GetCarryCount(p) == capacity + 3 and p:GetAttribute("CarryCount") == capacity + 3,
-    "actual excess count published"
-)
-check(inventory.GetCarryCapacity(p) == capacity, "overfill never purchases capacity")
-for _, id in { "Melon", "Crab" } do
-    local single = inventory.PrepareIngredientReward(p, { id })
-    check(single and single(), "single-item prize overfills")
-end
-local overhead = 0
-for _, model in p.Character:GetChildren() do
-    if model.Name == "IngredientCarryVisuals" then
-        overhead += 1
-    end
-end
-check(overhead == inventory.GetCarryCount(p), "overhead includes every excess ingredient")
+check(not inventory.PrepareIngredientReward(p, { "Apple", "Banana", "Apple" }), "full hands leave reward unclaimed")
+check(not inventory.PrepareIngredientReward(p, { "Melon" }), "single rewards respect cap")
+check(inventory.GetCarryCount(p) == capacity, "rejected rewards change nothing")
+inventory.ClearHeld(p)
 check(not inventory.PrepareIngredientReward(p, { "Steak" }), "Lucky never relies on generated fallback art")
 local before = inventory.GetCarryCount(p)
 local realGrant = inventory.GrantIngredient
@@ -51,11 +36,12 @@ end
 check(not inventory.PrepareIngredientReward(p, { "Apple", "Banana" }), "all visuals validated before commit")
 check(inventory.GetCarryCount(p) == before, "preparation failure awards nothing")
 ingredients.CreateVisual = visual
--- Native Backpack selection reaches an item beyond the purchased carry limit.
+local award = inventory.PrepareIngredientReward(p, { "Apple", "Banana", "Apple" })
+check(award and award() and inventory.GetCarryCount(p) == 3, "pack fits empty hands")
 local tool = p.Character:FindFirstChildOfClass("Tool")
 local selected = tool:GetAttribute("CarryItemId")
-check(inventory.ThrowHeld(p, selected) ~= nil, "excess equipped ingredient can be thrown")
-check(inventory.GetCarryCount(p) == before - 1, "throw consumes one overfill item")
+check(inventory.ThrowHeld(p, selected) ~= nil, "equipped ingredient can be thrown")
+check(inventory.GetCarryCount(p) == 2, "throw consumes one item")
 for _, container in { p.Character, p:FindFirstChildOfClass("Backpack") } do
     for _, candidate in container:GetChildren() do
         if candidate:IsA("Tool") and candidate:GetAttribute("IngredientId") == "Apple" then
@@ -64,16 +50,16 @@ for _, container in { p.Character, p:FindFirstChildOfClass("Backpack") } do
         end
     end
 end
-check(inventory.Deposit(p, "Apple", 1), "store uses storage capacity while carry remains overfull")
-check(not inventory.GrantIngredient(p, "Apple"), "ordinary capacity gate remains after reducing excess")
+check(inventory.Deposit(p, "Apple", 1), "store accepts reward")
+check(inventory.GrantIngredient(p, "Apple"), "free slots usable after store")
 local stash = inventory.GetSnapshot(p)
 check(stash.Stash[1].Ingredients[1].Origin == "Unknown", "Lucky ingredient retains Unknown provenance")
-print("PASS: Lucky overfill and rollback")
+print("PASS: Lucky capacity and rollback")
 
 local serving, serverHumanoid = player(1)
 setup(inventory.GrantSmoothie(serving, smoothie("overfill-serve")), "carry cup before prize")
 local cupTool = serving.Character:FindFirstChildOfClass("Tool")
 local pack = inventory.PrepareIngredientReward(serving, { "Apple", "Apple", "Apple" })
-check(pack and pack(), "cup holder overfills with pack")
+check(not pack, "pack waits until cup is served")
 serverHumanoid:EquipTool(cupTool)
-check(inventory.ConsumeHeldSmoothie(serving) ~= nil, "overfull player can serve equipped cup")
+check(inventory.ConsumeHeldSmoothie(serving) ~= nil, "player can serve equipped cup")

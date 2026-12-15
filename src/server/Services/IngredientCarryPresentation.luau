@@ -116,11 +116,15 @@ function Presentation.Attach(
     visual: Instance,
     host: Instance,
     root: BasePart,
-    stackHeight: number?
+    stackHeight: number?,
+    helper: boolean?
 ): (CFrame, () -> (), number, (number) -> ())
     local ingredientRoot = WorldUtil.Part(visual)
     assert(ingredientRoot, "Carried ingredient needs a BasePart")
     local offset, height = Presentation.Offset(visual, root, stackHeight)
+    if helper then
+        offset = CFrame.new(2.7, -headTop(root) - Config.HeightAboveHead, 2.4 + Config.ForwardOffset) * offset
+    end
     local physical = visual :: any
     local rootToPivot = ingredientRoot.CFrame:ToObjectSpace(physical:GetPivot())
     physical:PivotTo(root.CFrame * offset * rootToPivot)

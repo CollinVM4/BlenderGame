@@ -92,6 +92,14 @@ function PanelManager.Register(id: string, callbacks: Callbacks): Handle
     }
 end
 
+function PanelManager.Toggle(id: string)
+    local entry = registered[id]
+    if entry then
+        requested = if requested == entry then nil else entry
+        reconcile()
+    end
+end
+
 function PanelManager.CloseAll()
     requested = nil
     reconcile()

@@ -9,7 +9,7 @@ lint. This is an independent presentation check, not a prerequisite for gameplay
 state suites. See [the convention, sizing table and Studio acceptance](../docs/BILLBOARD_CONVENTION.md).
 
 Lucky Blocks: `--suite lucky-block` owns spawn clocks, roll/claim lifecycle, buff clocks,
-item selection and recovery. `lucky-inventory` owns actual overfill and batch rollback;
+item selection and recovery. `lucky-inventory` owns three-slot capacity and batch rollback;
 `lucky-combat` owns buff combat integration; `lucky-sprint` owns stamina effects.
 Cash contracts remain in customer-payout/customer-payout-serve; ice immunity stays
 in icegun-combat (also reused by icegun-simulated-combat). Presentation remains

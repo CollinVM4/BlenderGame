@@ -140,11 +140,8 @@ noob.Init({
         end,
     },
     InventoryService = {
-        GetCarryCount = function()
-            return if full then 3 else 0
-        end,
-        GetCarryCapacity = function()
-            return 3
+        GetFreeIngredientSlots = function()
+            return if full then 0 else 3
         end,
         GrantIngredient = function()
             if reenter then

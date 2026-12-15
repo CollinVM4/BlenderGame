@@ -6,7 +6,7 @@ Branch: `lucky-block-rewards`. Based on clean local main at `1541a6c12d65cf6f114
 
 ## Result and consumer sites
 
-Seven prizes (100 total weight), four session buffs, delayed public pickups, mandatory ingredient overfill, 3/1/1/0 block slots and the Level0 shared clock are implemented. Existing economy, Muncher, protection and presentation constants remain intact.
+Seven prizes (100 total weight), four session buffs, delayed public pickups, capacity-checked ingredient rewards, 3/1/1/0 block slots and the Level0 shared clock are implemented. Existing economy, Muncher, protection and presentation constants remain intact.
 
 - `LuckyBlockService.TryClaim`: retains roll/retire/notifications, then schedules the public pickup from presentation constants. `spawnAt` handles both block and pickup template clones. `TryClaimPickup` validates and atomically commits or recovers the same identity/lifetime. `IsBuffActive`, `GetCashMultiplier`, `RemovePlayer` expose server buff/cleanup APIs.
 - `CombatService.playerDamageRejection`: rejects StarPower/Invincibility victims. Existing `enemyRejection -> hit` already calls it before bat stun, drops, ragdoll and final damage; no separate initial-hit bypass exists. The `hit` Heartbeat launch callback additionally rechecks immunity before `Knockback.Apply`, covering buffs acquired after impact but before physics.
