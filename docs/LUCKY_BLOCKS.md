@@ -40,7 +40,7 @@ Lucky draws all IDs before validation. InventoryService.PrepareIngredientReward 
 
 The returned one-shot, synchronous transaction calls GrantIngredient(player, id). If any grant returns false or throws, it removes only newly added held records and restores the previous selection. Discovery notifications happen only after the entire batch succeeds; notification errors cannot reopen a committed reward. A failed award restores the same PickupId with its original expiry. There are no yielding calls in this grant path.
 
-Ingredient rewards respect the three-slot player limit. A full pack needs three free slots. The pickup remains available until claimed or expired. New records have Unknown origin. Players may explicitly pass them to an equipped helper after claiming.
+Ingredient rewards use the three player slots first, then equipped helper storage. A full pack needs three free slots across both. The pickup remains available until claimed or expired. New records have Unknown origin.
 
 
 ## Personal claim feedback

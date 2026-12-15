@@ -132,17 +132,9 @@ local function request(player: Player, action: string, expected: number, context
             return if reason == "InsufficientCash" then "Need more cash" else "Check your plot"
         end
         save(player, nextTier)
-    elseif (action == "Pass" or action == "Take") and state.active and type(context) == "table" then
-        return deps.InventoryService.TransferHelper(
-            player,
-            action,
-            Pets.Tiers[state.tier].Slots,
-            context.Count,
-            context.ItemId
-        )
     elseif action == "Unequip" and state.active then
         if player:GetAttribute("HelperCount") ~= 0 then
-            return "Take everything out first"
+            return "Use the stored ingredients first"
         end
         state.active = false
     elseif action == "Equip" and state.tier > 0 then

@@ -62,9 +62,7 @@ local function resolveDesktop(root: ScreenGui, desktop: Instance): View?
     for id, name in cards do
         local card = Registry.Child(list, "Upgrade:" .. id, { name }, "GuiObject")
         if id == "CarryCapacity" then
-            if card and card:IsA("GuiObject") then
-                card.Visible = false
-            end
+            -- The helper controller owns this legacy card until the Helpers panel ships.
             continue
         end
         cardById[id] = card :: GuiObject?

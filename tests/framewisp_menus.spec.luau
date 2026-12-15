@@ -78,8 +78,8 @@ local function instance(class, name, parent, attributes)
     function self:GetAttribute(key)
         return self.attributes[key]
     end
-    function self:FindFirstChild(key)
-        for _, child in self.children do
+    function self:FindFirstChild(key, recursive)
+        for _, child in (if recursive then self:GetDescendants() else self.children) do
             if child.Name == key then
                 return child
             end
@@ -552,5 +552,103 @@ do
     exported.Activated:Fire()
     check(opened, "exported paw reopens Helpers")
     handle.Destroy()
+end
+-- Use the real helper controller with a legacy card, followed by a new desktop panel.
+do
+    local owner = instance(
+        "Player",
+        "Tester",
+        nil,
+        { PetTier = 0, PetSlots = 0, PetReady = true, PlotSessionId = "plot", PlotMembershipRevision = 4 }
+    )
+    local gui = instance("PlayerGui", "PlayerGui", owner)
+    owner.WaitForChild = playerWait
+    local changes = {}
+    function owner:GetAttributeChangedSignal(name)
+        changes[name] = changes[name] or signal()
+        return changes[name]
+    end
+    local calls = {}
+    local storage = { Shared = { Constants = { Pets = "Pets" }, MoneyFormat = "MoneyFormat" } }
+    function storage:WaitForChild(name)
+        return {
+            InvokeServer = function(_, action, tier, ctx)
+                table.insert(calls, { action, tier, ctx })
+                return ""
+            end,
+        }
+    end
+    local services = { Players = { LocalPlayer = owner }, ReplicatedStorage = storage }
+    local root = instance("ScreenGui", "Framewisp", gui)
+    local desktop = instance("CanvasGroup", "Be a Blender! Desktop", root)
+    local nav = instance("Frame", "LeftMenu", desktop)
+    local paw = instance("TextButton", "Pet", nav)
+    local upgrades = instance("Frame", "Upgrades", desktop)
+    local card = instance("CanvasGroup", "CarryCapacityCard", upgrades)
+    local legacyBuy = instance("TextButton", "Buy", card)
+    local price = instance("TextLabel", "PurchasePrice", card)
+    local up = manager.Register("Upgrades", {
+        Open = function()
+            upgrades.Visible = true
+        end,
+        Close = function()
+            upgrades.Visible = false
+        end,
+    })
+    local client = assert(loadstring(sources.PetsController, "PetsController"))
+    modules.StorageMuncher = { Start = function() end }
+    setfenv(
+        client,
+        setmetatable({
+            script = {
+                Parent = {
+                    Parent = {
+                        UI = { UIRegistry = "UIRegistry", PanelManager = "PanelManager", HelperButton = "HelperButton" },
+                    },
+                    StorageMuncher = "StorageMuncher",
+                },
+            },
+            game = {
+                GetService = function(_, key)
+                    return services[key]
+                end,
+            },
+            task = {
+                defer = function(fn)
+                    fn()
+                end,
+                delay = function() end,
+            },
+            require = loadModule,
+        }, { __index = getfenv() })
+    )
+    client().Init()
+    paw.Activated:Fire()
+    check(
+        upgrades.Visible and card.Visible and price.Text == "$2,500",
+        "paw opens authored upgrade card before panel arrives"
+    )
+    legacyBuy.Activated:Fire()
+    check(
+        #calls == 1 and calls[1][1] == "Buy" and calls[1][2] == 0 and calls[1][3].MembershipRevision == 4,
+        "purchase sends tier and plot context"
+    )
+    owner.attributes.PetTier = 1
+    changes.PetTier:Fire()
+    local panel = instance("Frame", "Helpers", desktop)
+    local buy = instance("TextButton", "Buy", panel)
+    local title = instance("TextLabel", "BuyLabel", buy)
+    local close = instance("TextButton", "Close", panel)
+    gui.DescendantAdded:Fire(panel)
+    gui.DescendantAdded:Fire(buy)
+    check(not panel.Visible and not card.Visible and title.Text == "UPGRADE", "imported panel retires legacy card")
+    paw.Activated:Fire()
+    check(panel.Visible and not upgrades.Visible, "paw opens authored panel exclusively")
+    legacyBuy.Activated:Fire()
+    buy.Activated:Fire()
+    check(#calls == 2 and calls[2][2] == 1, "only current button can buy once")
+    close.Activated:Fire()
+    check(not panel.Visible, "designer close control works")
+    up.Destroy()
 end
 print("Framewisp menus: " .. count .. " checks passed")

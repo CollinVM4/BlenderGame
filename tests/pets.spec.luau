@@ -48,9 +48,7 @@ end
 local context = sessionTestAuthority.GetRequestContext(player)
 local function request(action, tier, ctx)
     now += 1
-    local transfer = { Count = player:GetAttribute("HelperCount"), ItemId = player:GetAttribute("HelperPassId") }
-    local payload = if action == "Buy" then context else transfer
-    return remote.OnServerInvoke(player, action, tier, ctx or payload)
+    return remote.OnServerInvoke(player, action, tier, ctx or context)
 end
 check(request("Buy", 0) == "Need more cash" and inventory.GetCarryCapacity(player) == 3, "no free unlock")
 data.SetCash(player, 200000)
@@ -79,32 +77,67 @@ local function pickup(id)
     return inventory.CarryWorldItem(player, ingredients.Spawn(id, translate(), nil, true))
 end
 setup(pickup("Banana") and pickup("Cherries") and pickup("Strawberry"), "fill hands")
-check(not pickup("Banana") and player:GetAttribute("HelperCount") == 0, "fourth pickup never auto-transfers")
 check(
-    request("Pass", 1, { Count = 0, ItemId = -1 }) ~= "" and toolCount() == 3,
-    "stale selection cannot move a different item"
+    pickup("Tire") and pickup("Cherries") and toolCount() == 3 and player:GetAttribute("HelperCount") == 2,
+    "overflow has no tools"
 )
+check(request("Pass", 1) ~= "" and request("Take", 1) ~= "", "old manual commands rejected")
 check(
-    request("Pass", 1) == "" and toolCount() == 2 and player:GetAttribute("HelperTop") == "Strawberry",
-    "selected ingredient leaves hotbar"
+    inventory.ThrowHeld(player) ~= nil
+        and table.concat(inventory.GetCarriedIngredientIds(player), ",") == "Banana,Cherries,Tire",
+    "oldest pickup fills thrown slot"
 )
-check(request("Pass", 1) == "" and request("Pass", 1) == "" and toolCount() == 0, "all cargo stays outside backpack")
+check(player:GetAttribute("HelperCount") == 1 and toolCount() == 3, "one refill")
+local plot = sessionTestAuthority.GetPlot(player)
+local stash = instance("Model")
+stash.Name, stash.Parent = "PlayerStash", plot
+services.CollectionService:AddTag(stash, "PlayerStash")
+part("Slot1", stash, vec(2, 2, 2), root.CFrame):SetAttribute("SlotIndex", 1)
+check(inventory.Deposit(player, inventory.GetHeldIngredientId(player), 1), "store selected ingredient")
+check(toolCount() == 3 and player:GetAttribute("HelperCount") == 0, "store refills slot")
 check(
-    not inventory.ThrowHeld(player) and not inventory.HasCarriedIngredient(player),
-    "cargo cannot be thrown or used directly"
+    inventory.Withdraw(player, 1) and toolCount() == 3 and player:GetAttribute("HelperCount") == 1,
+    "withdraw overflow"
 )
-local create = ingredients.CreateVisual
-ingredients.CreateVisual = function()
+local spawn = ingredients.Spawn
+ingredients.Spawn = function()
     return nil
 end
-check(request("Take", 1) ~= "" and player:GetAttribute("HelperCount") == 3, "failed take retains cargo")
+check(
+    not inventory.ThrowHeld(player) and player:GetAttribute("HelperCount") == 1 and toolCount() == 3,
+    "failed throw keeps both stacks"
+)
+ingredients.Spawn = spawn
+local create = ingredients.CreateVisual
+local calls = 0
+ingredients.CreateVisual = function(...)
+    calls += 1
+    if calls == 1 then
+        return create(...)
+    end
+    return nil
+end
+check(
+    inventory.ThrowHeld(player) ~= nil and player:GetAttribute("HelperCount") == 1 and toolCount() == 2,
+    "failed promotion retains cargo"
+)
 ingredients.CreateVisual = create
 check(
-    request("Take", 1) == "" and player:GetAttribute("HeldIngredientId") == "Banana" and toolCount() == 1,
-    "take restores newest first"
+    inventory.ThrowHeld(player) ~= nil and player:GetAttribute("HelperCount") == 0 and toolCount() == 2,
+    "retry on next throw"
 )
-check(request("Take", 1) == "" and request("Take", 1) == "" and toolCount() == 3, "take restores exactly three")
 inventory.ClearHeld(player)
+local templates = instance("Folder")
+templates.Name, templates.Parent = "Ingredients", storage
+part("Banana", templates, vec(1, 1, 1), translate())
+setup(pickup("Banana") and pickup("Cherries"), "two slots used before pack")
+local award = inventory.PrepareIngredientReward(player, { "Banana", "Banana", "Banana" })
+check(
+    award and award() and toolCount() == 3 and player:GetAttribute("HelperCount") == 2,
+    "reward spans both inventories"
+)
+check(not inventory.PrepareIngredientReward(player, { "Banana", "Banana" }), "partial pack cannot fit")
+check(inventory.DropCarriedIngredients(player, "BatStun") == 5, "reward drops once")
 local speed = movement.GetBaseWalkSpeed(player)
 for tier = 2, 4 do
     check(
@@ -113,21 +146,28 @@ for tier = 2, 4 do
             and player:GetAttribute("PetSlots") == tier + 2,
         "only helper gains a slot"
     )
-    for i = 1, tier + 2 do
-        setup(pickup("Banana") and request("Pass", tier) == "", "fill helper")
+    for i = 1, tier + 5 do
+        setup(pickup("Banana"), "fill hands and helper")
     end
     check(
-        toolCount() == 0 and movement.GetBaseWalkSpeed(player) == speed * (if tier == 2 then 1.05 else 1.1),
+        toolCount() == 3
+            and player:GetAttribute("HelperCount") == tier + 2
+            and movement.GetBaseWalkSpeed(player) == speed * (if tier == 2 then 1.05 else 1.1),
         "full helper speed"
     )
-    setup(pickup("Banana") and pickup("Cherries") and pickup("Strawberry"), "fill hands separately")
-    check(request("Take", tier) ~= "" and request("Pass", tier) ~= "" and toolCount() == 3, "both capacities enforced")
-    check(request("Unequip", tier) ~= "" and player:GetAttribute("HelperCount") == tier + 2, "unequip protects cargo")
-    inventory.ClearHeld(player)
-    for i = 1, tier + 2 do
-        setup(request("Take", tier) == "", "unload")
-        inventory.ClearHeld(player)
-    end
+    local extra = ingredients.Spawn("Tire", translate(), nil, true)
+    check(
+        not inventory.CarryWorldItem(player, extra) and ingredients.GetRecord(extra),
+        "full capacity leaves pickup in world"
+    )
+    check(request("Unequip", tier) ~= "", "occupied helper stays equipped")
+    check(inventory.DropCarriedIngredients(player, "BatStun", vec(1, 0, 0)) == tier + 5, "hit drops both stacks")
+    check(
+        toolCount() == 0
+            and player:GetAttribute("HelperCount") == 0
+            and inventory.DropCarriedIngredients(player, "BatStun") == 0,
+        "hit never refills or duplicates"
+    )
     check(movement.GetBaseWalkSpeed(player) == speed * (if tier == 4 then 1.1 else 1), "empty speed")
 end
 check(request("Buy", 4) ~= "" and data.GetCash(player) == 37500, "max tier cannot spend again")

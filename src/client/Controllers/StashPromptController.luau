@@ -51,7 +51,13 @@ function Controller.Unavailable(player: Player, slot: Instance, action: string):
             return "SLOT EMPTY!"
         end
         if
-            (tonumber(player:GetAttribute("CarryCount")) or 0) >= (tonumber(player:GetAttribute("CarryCapacity")) or 3)
+            (tonumber(player:GetAttribute("CarryCount")) or 0)
+                >= (tonumber(player:GetAttribute("CarryCapacity")) or 3)
+            and (
+                slot:GetAttribute("StashItemType") == "Smoothie"
+                or (tonumber(player:GetAttribute("HelperCount")) or 0)
+                    >= (tonumber(player:GetAttribute("PetSlots")) or 0)
+            )
         then
             return "CARRY FULL!"
         end
