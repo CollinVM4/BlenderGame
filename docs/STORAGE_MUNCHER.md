@@ -1,6 +1,6 @@
 # Helpers • Storage Muncher
 
-The blue Helpers button opens the menu. To replace it, put a GuiButton named `HelpersButton` or tagged with the string attribute `BlenderUI` = `Toggle:Helpers` below Index in LeftMenu. Leave its Figma action empty. The old PetsButton and Toggle:Pets bindings still work.
+Keep the Figma layer `LeftMenu > Pet_button_smooth` as shown. Leave the open action blank. The controller recognizes both `Pet_button_smooth` and the exported `Pet` as direct GuiButton children of LeftMenu. It hides the fallback paw while an imported button is bound. The existing HelpersButton, PetsButton and BlenderUI toggle bindings still work.
 
 ## Storage
 

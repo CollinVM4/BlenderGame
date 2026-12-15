@@ -519,4 +519,38 @@ for _, rootClass in { "SurfaceGui", "ScreenGui" } do
         check(not panels.Index.Visible, "stopped binding disconnects Card3D actions")
     end
 end
+do
+    local gui = instance("PlayerGui", "PlayerGui")
+    local nav = instance("Frame", "LeftMenu", gui)
+    local fallback = instance("TextButton", "Paw", gui)
+    local raw = instance("ImageButton", "Pet_button_smooth", nav)
+    local other = instance("TextButton", "Pet", gui)
+    local opened = false
+    local handle = manager.Register("Helpers", {
+        Open = function()
+            opened = true
+        end,
+        Close = function()
+            opened = false
+        end,
+    })
+    loadModule("HelperButton").Attach(gui, fallback, handle.Toggle)
+    check(not fallback.Visible, "existing Figma paw suppresses fallback")
+    other.Activated:Fire()
+    check(not opened, "unrelated Pet button ignored")
+    raw.Activated:Fire()
+    check(opened, "raw layer opens Helpers")
+    gui.DescendantRemoving:Fire(raw)
+    reparent(raw, nil)
+    raw.Activated:Fire()
+    check(opened and fallback.Visible, "detached paw stops toggling and restores fallback")
+    local exported = instance("TextButton", "Pet", nav)
+    gui.DescendantAdded:Fire(exported)
+    gui.DescendantAdded:Fire(exported)
+    exported.Activated:Fire({ UserInputType = "Touch" })
+    check(not opened and not fallback.Visible, "late exported paw toggles once")
+    exported.Activated:Fire()
+    check(opened, "exported paw reopens Helpers")
+    handle.Destroy()
+end
 print("Framewisp menus: " .. count .. " checks passed")

@@ -16,6 +16,7 @@ actions = next(i for i in tree.iter("Item") if i.attrib["class"] == "LocalScript
 source = actions.findtext("./Properties/ProtectedString[@name='Source']")
 external = 'BEGIN BLENDER MAIN MENUS' not in source
 paths = {
+    "HelperButton": "src/client/UI/HelperButton.luau",
     "NotificationBadge": "src/client/UI/NotificationBadge.luau",
     "MenuNotifications": "src/client/UI/MenuNotifications.luau",
     "UpgradeBadgeState": "src/client/UI/UpgradeBadgeState.luau",

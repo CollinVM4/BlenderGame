@@ -4,6 +4,7 @@ local Storage = game:GetService("ReplicatedStorage")
 local Market = game:GetService("MarketplaceService")
 local GuiService = game:GetService("GuiService")
 local Input = game:GetService("UserInputService")
+local HelperButton = require(script.Parent.Parent.UI.HelperButton)
 local Panels = require(script.Parent.Parent.UI.PanelManager)
 local Pets = require(Storage.Shared.Constants.Pets)
 local Money = require(Storage.Shared.MoneyFormat)
@@ -334,32 +335,7 @@ function Controller.Init()
     dim.Activated:Connect(function()
         handle.Close()
     end)
-    local imported: { [GuiButton]: RBXScriptConnection } = {}
-    local function bind(obj: Instance)
-        if
-            obj:IsA("GuiButton")
-            and (obj.Name == "HelpersButton" or obj:GetAttribute("BlenderUI") == "Toggle:Helpers" or obj.Name == "PetsButton" or obj:GetAttribute(
-                "BlenderUI"
-            ) == "Toggle:Pets")
-            and not imported[obj]
-        then
-            imported[obj] = obj.Activated:Connect(function()
-                handle.Toggle()
-            end)
-            paw.Visible = false
-        end
-    end
-    gui.DescendantAdded:Connect(bind)
-    gui.DescendantRemoving:Connect(function(obj)
-        if obj:IsA("GuiButton") and imported[obj] then
-            imported[obj]:Disconnect()
-            imported[obj] = nil
-            paw.Visible = next(imported) == nil
-        end
-    end)
-    for _, obj in gui:GetDescendants() do
-        bind(obj)
-    end
+    HelperButton.Attach(gui, paw, handle.Toggle)
     local function request(command: string)
         if pending then
             return
