@@ -1,6 +1,4 @@
-# Session-only Tasks implementation
-
-Branch: `feature/session-tasks`. Working diff only; no commit, merge, or publication. Existing local work was preserved. The current checkout also received concurrent ProtectionService edits during implementation. `SESSION_TASKS.patch` contains only Tasks changes against the captured incoming working tree, excluding all pre-existing and concurrent feature changes. It is for review or application to that incoming snapshot; these changes are already present in the current workspace.
+# Session tasks
 
 ## C/D qualification clarification
 
@@ -16,25 +14,23 @@ The inspected `CustomerOrderEvaluation.Evaluate` sets IsFulfilled true only for 
 - Steal 10 pays max(configured $2,500 floor, configured 5% of current shared team cash), then resets and repeats. Failed payment preserves the transfer count and unsettled completion; a subsequent theft can settle it while retaining that new transfer. IngredientsStolen never resets with the task counter. Estimates refresh server-side on cash/membership publication.
 - Standalone tutorial/steal payments use the existing GameplayPresentation remote and cash animation/ticker paths, with TaskReward accepted by CashRewardState and the existing GUID replay guard. No payment/claim endpoint or bonus banner was added. Steal feedback reports actual credited whole dollars after the existing cash authority applies rounding.
 
-## Optional UI contract
+## Code-built task list
 
-The mapped export is `Framewisp_Hotbar.prepared.rbxmx`; inspection found no Tasks/ServeTask/StealTask hierarchy. No artwork, model, ScreenGui, layout, or style was authored. Server behavior works without the panel. TasksGui follows UIRegistry desktop/content/active-root resolution and importedChild-style semantic binding; missing or ambiguous hierarchy returns nil. Registry.Panels.Tasks is true.
+TasksController creates a persistent SessionTasks ScreenGui once per player. No Figma layers, exported controls, new remotes or Studio setup are required. The upper-right Fredoka list uses white objectives with dark outlines and shows a separate green payout for each task. Use the header to collapse or expand the list. Changes still update while collapsed.
 
-Expected exported names, without role suffixes:
+The first row switches from the tutorial to the current cumulative customer milestone. The theft row repeats and shows an estimate based on current team cash. The HUD waits for each row’s replicated values before displaying it. The server awards all payouts automatically. Progress lasts for the session.
 
-```text
-Tasks
-  ServeTask
-    Objective (TextLabel)
-    Progress (TextLabel)
-    Reward (TextLabel)
-  StealTask
-    Objective (TextLabel)
-    Progress (TextLabel)
-    Reward (TextLabel)
-```
+Older Framewisp desktop exports may still include TaskList artwork or a Tasks panel. The controller hides those when present and accepts exports without either one.
 
-Tasks is a direct child of the registry-resolved desktop content; each task entry is a GuiObject. The controller writes only text and tutorial progress visibility. It shows Finish the tutorial with the configured reward, then cumulative serve progress and its locked reward; steal reward is labeled as an estimate. It hides the numeric tutorial progress field because the existing tutorial has no numeric fraction contract. Server-owned display attributes: TasksTutorialComplete, TasksTutorialReward, TasksServeTotal, TasksServeThreshold, TasksServeReward, TasksStealProgress, TasksStealTarget, TasksStealReward. No Studio setup is required for server gameplay. Artwork placement/mobile readability remain with Collin as requested; no Studio testing tasks were added.
+## Verification
+
+Run `python tests/run_state_tests.py --suite tasks --suite tasks-serve --suite tasks-steal --suite tasks-ui` with Luau on PATH.
+
+In Studio check the portrait and landscape safe areas, including the top cash display and right-side menu. Collapse the list, serve a qualifying customer, then expand it. Verify the new progress and reward. Reset the character and confirm only one list remains. Check both with the current exported desktop and with the old TaskList layer removed.
+
+## Historical session-tasks patch
+
+The remaining notes describe the original implementation before the HUD moved to code.
 
 ## Files in the focused patch
 
