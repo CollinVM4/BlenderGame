@@ -20,6 +20,7 @@ controller.Init()
 flush()
 local screen = playerGui:FindFirstChild("SessionTasks")
 check(screen and not screen.Enabled and not screen.ResetOnSpawn, "waits for authoritative values and survives resets")
+set("TutorialStage", "ClaimPlot")
 set("TasksTutorialComplete", false)
 set("TasksTutorialReward", 5000)
 flush()
@@ -29,28 +30,41 @@ local function text(row, name)
     return row:FindFirstChild(name).Text
 end
 check(screen.Enabled and #playerGui:GetChildren() == 1, "single standalone HUD")
-check(
-    text(first, "Objective") == "Finish the tutorial" and text(first, "Progress") == "",
-    "no invented tutorial fraction"
-)
-check(text(first, "Reward") == "Reward $5,000" and not list:FindFirstChild("Task2"), "no zero placeholders")
+check(text(first, "Objective") == "Claim a plot" and text(first, "Progress") == "", "no invented tutorial fraction")
+check(text(first, "Reward") == "Tutorial reward $5,000" and not list:FindFirstChild("Task2"), "no zero placeholders")
 set("TasksStealTarget", 10)
 set("TasksStealProgress", 4)
 set("TasksStealReward", 2500.9)
 flush()
-local second = list:FindFirstChild("Task2")
-check(
-    text(second, "Progress") == "(4/10)" and text(second, "Reward") == "Est. reward $2,500",
-    "personal progress and whole-dollar estimate"
-)
+check(not list:FindFirstChild("Task2"), "theft stays hidden during onboarding")
+for _, pair in
+    {
+        { "Counter", "Make your first smoothie" },
+        { "Dispenser", "Make your first smoothie" },
+        { "Serve", "Serve your first smoothie" },
+        { "NextCustomer", "Take the next order" },
+        { "Market", "Explore the central market" },
+        { "MarketJump", "Explore the central market" },
+    }
+do
+    set("TutorialStage", pair[1])
+    flush()
+    check(text(first, "Objective") == pair[2] and not list:FindFirstChild("Task2"), pair[1])
+end
 local toggle = list:FindFirstChild("ToggleTasks")
 toggle.Activated:Fire()
-check(not first.Visible and not second.Visible, "collapse hides objectives")
+check(not first.Visible, "collapse hides objectives")
+set("TutorialStage", "Complete")
 set("TasksTutorialComplete", true)
 set("TasksServeThreshold", 3)
 set("TasksServeTotal", 2)
 set("TasksServeReward", 9000)
 flush()
+local second = list:FindFirstChild("Task2")
+check(
+    not second.Visible and text(second, "Progress") == "(4/10)" and text(second, "Reward") == "Reward $2,500",
+    "plain theft reward after completion"
+)
 check(not first.Visible and text(first, "Objective") == "Serve Customers", "completion updates hidden task")
 toggle.Activated:Fire()
 check(
@@ -68,9 +82,25 @@ check(
     "cumulative threshold advances"
 )
 check(
-    text(second, "Progress") == "(0/10)" and text(second, "Reward") == "Est. reward $4,150",
+    text(second, "Progress") == "(0/10)" and text(second, "Reward") == "Reward $4,150",
     "repeatable theft resets separately"
 )
+for _, pair in
+    {
+        { "BuyRow", "Purchase a farm row" },
+        { "Plant", "Plant an ingredient" },
+        { "Harvest", "Harvest your ingredients" },
+    }
+do
+    set("FarmTutorialStage", pair[1])
+    flush()
+    check(text(first, "Objective") == pair[2] and text(first, "Reward") == "", "farm guidance without extra cash")
+    check(
+        text(second, "Objective") == "Serve Customers"
+            and text(list:FindFirstChild("Task3"), "Objective") == "Steal Ingredients",
+        "farm preserves repeatable tasks"
+    )
+end
 local desktop = instance("Frame")
 desktop.Name = "Be a Blender! Desktop"
 desktop.Parent = playerGui
@@ -91,6 +121,9 @@ for _, size in { vec(390, 844, 0), vec(844, 390, 0), vec(1920, 1080, 0) } do
         "fits above right menu"
     )
 end
+set("FarmTutorialStage", "Done")
+flush()
+check(not list:FindFirstChild("Task3") and text(first, "Objective") == "Serve Customers", "farm row retires")
 local accept = loadModule("CashRewardState").New()
 check(
     accept("TaskReward", 42, { BlendId = "task-1", Payout = 5000 }, 42),

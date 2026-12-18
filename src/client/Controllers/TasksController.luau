@@ -30,6 +30,8 @@ function Controller.Init()
         end
         for _, name in
             {
+                "TutorialStage",
+                "FarmTutorialStage",
                 "TasksTutorialComplete",
                 "TasksTutorialReward",
                 "TasksServeThreshold",
