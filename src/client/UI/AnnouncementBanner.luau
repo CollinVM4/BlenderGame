@@ -106,8 +106,8 @@ function Banner.Create(playerGui: PlayerGui, name: string): Surface
         Label = label,
         LayoutTutorial = function(touch: boolean)
             -- Leave the rightmost 30% plus a gutter clear for SessionTasks.
-            local nextResting = UDim2.fromScale(0.45, 0.12)
-            local widthScale, height = 0.5, 104
+            local nextResting = UDim2.fromScale(0.48, 0.12)
+            local widthScale, height = 0.44, 104
             local size = gui.AbsoluteSize
             local widthOffset = -48
             if touch then
