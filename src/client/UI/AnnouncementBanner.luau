@@ -105,10 +105,13 @@ function Banner.Create(playerGui: PlayerGui, name: string): Surface
         Gui = gui,
         Label = label,
         LayoutTutorial = function(touch: boolean)
-            local nextResting = UDim2.fromScale(0.5, 0.12)
-            local widthScale, height = 0.9, 104
+            -- Leave the rightmost 30% plus a gutter clear for SessionTasks.
+            local nextResting = UDim2.fromScale(0.48, 0.12)
+            local widthScale, height = 0.44, 104
+            local size = gui.AbsoluteSize
+            local widthOffset = -48
             if touch then
-                local size = gui.AbsoluteSize
+                widthOffset = 0
                 if touchTutorial and (size.X <= 0 or size.Y <= 0) then
                     return
                 end
@@ -117,6 +120,10 @@ function Banner.Create(playerGui: PlayerGui, name: string): Surface
                     then UDim2.new(0.5, 0, 0, top - HOTBAR_GAP)
                     else UDim2.new(0.5, 0, 1, -EMPTY_HOTBAR_OFFSET)
                 widthScale, height = if size.X > size.Y then 0.56 else 0.88, TOUCH_HINT_HEIGHT
+            elseif size.X < 640 and size.Y > size.X then
+                -- A controller or keyboard can also be used in portrait.
+                nextResting = UDim2.fromScale(0.5, 0.45)
+                widthScale, widthOffset = 0.9, 0
             end
             if resting ~= nextResting or touchTutorial ~= touch then
                 stopSlide()
@@ -125,9 +132,9 @@ function Banner.Create(playerGui: PlayerGui, name: string): Surface
                 label.TextYAlignment = if touch then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center
                 label.Position = resting
             end
-            local size = UDim2.new(widthScale, 0, 0, height)
-            if label.Size ~= size then
-                label.Size = size
+            local labelSize = UDim2.new(widthScale, widthOffset, 0, height)
+            if label.Size ~= labelSize then
+                label.Size = labelSize
                 width.MaxSize = Vector2.new(if touch then 600 else 780, height)
                 textSize.MaxTextSize = if touch then 24 else 32
             end

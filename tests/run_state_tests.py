@@ -237,6 +237,7 @@ if args.list:
         print(f"{SUITES[name][0]}: {name}")
     raise SystemExit(0)
 sources = {}
+sources["TasksController"] = (ROOT / "src/client/Controllers/TasksController.luau").read_text(encoding="utf-8")
 for name in ("TasksGui", "UIRegistry", "CashRewardState"):
     sources[name] = (ROOT / f"src/client/UI/{name}.luau").read_text(encoding="utf-8")
 for directory in ("src/shared/Constants", "src/server/Services", "src/server/Admin"):

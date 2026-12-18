@@ -8,6 +8,7 @@ for _, controller in
         script.Controllers.SprintController,
         script.Controllers.CarryInputController,
         script.Controllers.HotbarController,
+        script.Controllers.TasksController,
         script.Controllers.SmoothieRevealController,
     }
 do
@@ -74,7 +75,6 @@ require(script.Controllers.RareIngredientPresentationController).Init()
 require(script.Controllers.StashPromptController).Init()
 
 require(script.Controllers.UpgradesController).Init()
-require(script.Controllers.TasksController).Init()
 require(script.Controllers.SettingsController).Init()
 
 require(script.Controllers.SessionInteractionController).Init()

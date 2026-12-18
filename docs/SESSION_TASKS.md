@@ -1,6 +1,4 @@
-# Session-only Tasks implementation
-
-Branch: `feature/session-tasks`. Working diff only; no commit, merge, or publication. Existing local work was preserved. The current checkout also received concurrent ProtectionService edits during implementation. `SESSION_TASKS.patch` contains only Tasks changes against the captured incoming working tree, excluding all pre-existing and concurrent feature changes. It is for review or application to that incoming snapshot; these changes are already present in the current workspace.
+# Session tasks
 
 ## C/D qualification clarification
 
@@ -11,30 +9,28 @@ The inspected `CustomerOrderEvaluation.Evaluate` sets IsFulfilled true only for 
 - TasksService owns the exact requested Serve/StealProgress state entirely in server memory. Bootstrap initializes it before gameplay and clears it and its listeners on player removal. No PlayerData record access, saved state, DataStore, remotes, or persistence were added for Tasks.
 - Serve milestones are cumulative 3/10/20/30/+10. First reward locks before live serves; tier changes do not alter an active reward, and subsequent locks never decrease. Optional authoritative session-count reconciliation selects the next milestone without paying passed milestones. CustomersServed is never read.
 - CustomerService.Serve calls RecordServe with evaluation.IsValid qualification after the order credit, inside its existing transaction. The server-owned customer record guards duplicate observations. Task bonus is included in the existing single CustomerReaction payout/feedback pass. Failed credits preserve the qualifying observation and an unpaid live crossing for a later serve/retry; guards advance only after successful credit. No yielding work was added to that sequence.
-- TutorialStage observation distinguishes activation inspection from an in-session transition. Already Complete activates without tutorial cash or tutorial text. Observed completion pays the single configured $5,000 once through a standalone transaction. A deferred callback avoids nesting into the current serve transaction; failed/unavailable payment remains pending and can retry on a later cash/membership publication. Removal cancels queued payment. In the real tutorial, the third serve reaches NextCustomer; accepting the next regular order publishes Complete. The actual third serve independently pays the locked $9,000 Serve 3 milestone, despite the tutorial Jump purchase.
+- TutorialStage observation distinguishes activation inspection from an in-session transition. Already Complete activates without tutorial cash or tutorial text. Observed completion pays the single configured $5,000 once through a standalone transaction. A deferred callback avoids nesting into the current serve transaction; failed/unavailable payment remains pending and can retry on a later cash/membership publication. Removal cancels queued payment. The opening tutorial continues through the market guidance. Qualifying serves still count independently while the serve row is hidden.
 - InventoryService.Withdraw records successful non-friendly ingredient and smoothie transfers at its one shared success gate, then increments IngredientsStolen once. Steal delegates to Withdraw and has no additional hook. RemoveThiefIngredient remains separate and has no Tasks/stat hook. Existing friendly, equip, slot, lock, and raid protection gates are unchanged.
 - Steal 10 pays max(configured $2,500 floor, configured 5% of current shared team cash), then resets and repeats. Failed payment preserves the transfer count and unsettled completion; a subsequent theft can settle it while retaining that new transfer. IngredientsStolen never resets with the task counter. Estimates refresh server-side on cash/membership publication.
 - Standalone tutorial/steal payments use the existing GameplayPresentation remote and cash animation/ticker paths, with TaskReward accepted by CashRewardState and the existing GUID replay guard. No payment/claim endpoint or bonus banner was added. Steal feedback reports actual credited whole dollars after the existing cash authority applies rounding.
 
-## Optional UI contract
+## Code-built task list
 
-The mapped export is `Framewisp_Hotbar.prepared.rbxmx`; inspection found no Tasks/ServeTask/StealTask hierarchy. No artwork, model, ScreenGui, layout, or style was authored. Server behavior works without the panel. TasksGui follows UIRegistry desktop/content/active-root resolution and importedChild-style semantic binding; missing or ambiguous hierarchy returns nil. Registry.Panels.Tasks is true.
+TasksController creates a persistent SessionTasks ScreenGui once per player. No Figma layers, exported controls, new remotes or Studio setup are required. The upper-right Fredoka list uses white objectives with dark outlines and shows a separate green payout for each task. Use the header to collapse or expand the list. Changes still update while collapsed.
 
-Expected exported names, without role suffixes:
+During onboarding the list follows TutorialStage from plot claim through the central market. The tutorial reward is paid once at completion. Serve and theft rows appear only after completion. The plain theft reward updates with team cash until payout. BuyRow, Plant and Harvest add a temporary objective above both rows without a separate cash bonus. The HUD waits for each row’s replicated values before displaying it. The server awards all payouts automatically. Progress lasts for the session.
 
-```text
-Tasks
-  ServeTask
-    Objective (TextLabel)
-    Progress (TextLabel)
-    Reward (TextLabel)
-  StealTask
-    Objective (TextLabel)
-    Progress (TextLabel)
-    Reward (TextLabel)
-```
+Older Framewisp desktop exports may still include TaskList artwork or a Tasks panel. The controller hides those when present and accepts exports without either one.
 
-Tasks is a direct child of the registry-resolved desktop content; each task entry is a GuiObject. The controller writes only text and tutorial progress visibility. It shows Finish the tutorial with the configured reward, then cumulative serve progress and its locked reward; steal reward is labeled as an estimate. It hides the numeric tutorial progress field because the existing tutorial has no numeric fraction contract. Server-owned display attributes: TasksTutorialComplete, TasksTutorialReward, TasksServeTotal, TasksServeThreshold, TasksServeReward, TasksStealProgress, TasksStealTarget, TasksStealReward. No Studio setup is required for server gameplay. Artwork placement/mobile readability remain with Collin as requested; no Studio testing tasks were added.
+## Verification
+
+Run `python tests/run_state_tests.py --suite tasks --suite tasks-serve --suite tasks-steal --suite tasks-ui` with Luau on PATH.
+
+In Studio check the portrait and landscape safe areas, including the top cash display and right-side menu. Collapse the list, serve a qualifying customer, then expand it. Verify the new progress and reward. Reset the character and confirm only one list remains. Check both with the current exported desktop and with the old TaskList layer removed.
+
+## Historical session-tasks patch
+
+The remaining notes describe the original implementation before the HUD moved to code.
 
 ## Files in the focused patch
 

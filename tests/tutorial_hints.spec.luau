@@ -679,11 +679,11 @@ check(
 p:SetAttribute("TutorialStage", "Upgrades")
 p:SetAttribute("TutorialOrderIndex", nil)
 advance()
-check(hintContains("Open UPGRADES: buy JUMP 1 and BAT 1!"), "combined recommendation appears after first serve")
+check(hintContains("Open UPGRADES: buy JUMP 1 and BAT!"), "combined recommendation appears after first serve")
 check(#beams() == 0 and #highlights() == 0, "upgrade recommendation retires first-order world targets")
 p:SetAttribute("JumpPurchasedLevel", 1)
 advance()
-check(hintContains("Buy BAT 1 in UPGRADES!"), "Jump purchase leaves only Bat recommendation")
+check(hintContains("Buy BAT in UPGRADES!"), "Jump purchase leaves only Bat recommendation")
 p:SetAttribute("JumpPurchasedLevel", 0)
 p:SetAttribute("BatPurchasedLevel", 1)
 advance()
@@ -741,9 +741,12 @@ bar.Visible = false
 advance()
 check(current.Position.Y.Scale == 1 and current.Position.Y.Offset == -88, "hidden hotbar restores the low fallback")
 hotbarGui:Destroy()
+hintGui.AbsoluteSize = vec(1280, 720, 0)
 services.UserInputService.PreferredInput = "Gamepad"
 preferredChanged:Fire()
 advance()
+local right = (label().Position.X.Scale + label().Size.X.Scale / 2) * 1280 + label().Size.X.Offset / 2
+check(right <= 1280 * 0.7 - 20, "console hint clears task column")
 check(
     label().Size.Y.Offset == 104 and label().AnchorPoint.Y == 0 and label().Position.Y.Scale == 0.12,
     "console retains the larger upper-center hint"
@@ -764,9 +767,9 @@ local finalCopy = {
     Turbine = "Climb down and SPIN to blend!",
     Dispenser = "Hold the dispense button to pour your smoothie!",
     Serve = "Serve customer to get CASH!",
-    Upgrades = "Open UPGRADES: buy JUMP 1 and BAT 1!",
+    Upgrades = "Open UPGRADES: buy JUMP 1 and BAT!",
     UpgradeJump = "Buy JUMP 1 in UPGRADES!",
-    UpgradeBat = "Buy BAT 1 in UPGRADES!",
+    UpgradeBat = "Buy BAT in UPGRADES!",
     Market = "Visit the MARKET for more ingredients!",
     MarketJump = "JUMP HIGHER to reach better ingredients!",
     NextCustomer = "See what the next customer wants!",
@@ -774,15 +777,15 @@ local finalCopy = {
     Plant = "Plant an ingredient!",
     Harvest = "Harvest your ingredients!",
     FinishBatch = "Spin to finish the previous batch!",
-    DrainBatch = "Dispense the previous batch to clear your blender!",
+    DrainBatch = "Hold the dispense button to clear the previous batch!",
 }
 local emphasized = {
     Stash = { "RED" },
     Turbine = { "SPIN" },
     Serve = { "CASH" },
-    Upgrades = { "UPGRADES", "JUMP 1", "BAT 1" },
+    Upgrades = { "UPGRADES", "JUMP 1", "BAT" },
     UpgradeJump = { "JUMP 1", "UPGRADES" },
-    UpgradeBat = { "BAT 1", "UPGRADES" },
+    UpgradeBat = { "BAT", "UPGRADES" },
     Market = { "MARKET" },
     MarketJump = { "JUMP HIGHER" },
 }
@@ -805,7 +808,7 @@ for _, input in env.Enum.PreferredInput do
         end
     end
 end
-for _, word in { "UPGRADES", "JUMP 1", "BAT 1" } do
+for _, word in { "UPGRADES", "JUMP 1", "BAT" } do
     check(
         string.find(
             text.Get("Upgrades", env.Enum.PreferredInput.Gamepad, "R2"),
