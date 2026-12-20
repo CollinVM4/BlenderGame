@@ -81,18 +81,21 @@ function Presentation.Create(
     local description = object:GetAttribute("SmoothieDescription")
     line(
         "SmoothieValue",
-        MoneyFormat.Full(math.round(if type(value) == "number" then value else fallbackValue)) .. " blend value",
+        MoneyFormat.Full(math.round(if type(value) == "number" then value else fallbackValue)),
         0,
         36,
         Style.ValueColor
     )
-    if type(colors) == "string" then
-        line("SmoothieColors", "Order colors: " .. colors, 36, 30, Style.NameColor)
+    local categories = {}
+    if type(colors) == "string" and colors ~= "None" and colors ~= "" then
+        table.insert(categories, (string.gsub(colors, " / ", ", ")))
     end
-    if type(description) == "string" then
-        line("SmoothieDescription", description, 66, 27, Style.NameColor)
+    if type(description) == "string" and description ~= "Mixed blend" and description ~= "" then
+        table.insert(categories, (string.gsub(description, " • ", ", ")))
     end
-    line("SmoothieIngredients", table.concat(names, " + "), 93, 29, Style.NameColor)
+    local categoryText = if #categories > 0 then table.concat(categories, ", ") else "None"
+    line("SmoothieCategories", "Categories: " .. categoryText, 40, 36, Style.NameColor)
+    line("SmoothieIngredients", table.concat(names, " + "), 82, 36, Style.NameColor)
 
     local action = gui:FindFirstChild("Action") :: TextButton
     action.Position = UDim2.fromScale(0, (InfoHeight + Style.InputSpacing) / Presentation.Height)
