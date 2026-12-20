@@ -1,12 +1,10 @@
 --!strict
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Summary = require(Shared.SmoothieSummary)
 local Ingredients = require(Shared.Constants.Ingredients)
 local Style = require(Shared.Constants.DialogueTextStyle)
-local ComboStyle = require(Shared.Constants.SmoothieComboStyle)
 local Audio = require(Shared.Constants.GameplayAudio)
 local Money = require(Shared.MoneyFormat)
 local Viewport = require(script.Parent.Parent.UI.IngredientViewport)
@@ -14,12 +12,6 @@ local CupReveal = require(script.Parent.Parent.UI.SmoothieCupReveal)
 
 local Controller = {}
 local active: ScreenGui? = nil
-local palette = {
-    Ripe = Color3.fromRGB(152, 255, 107),
-    Mystery = Color3.fromRGB(235, 144, 255),
-    Stolen = Color3.fromRGB(255, 128, 111),
-}
-
 local function burst(panel: Frame, color: Color3)
     for index = 1, 8 do
         local angle = (index / 8) * 2 * math.pi
@@ -103,29 +95,29 @@ local function show(playerGui: PlayerGui, details: Summary.Details)
     scale.Parent = panel
 
     local detailsPanel = Instance.new("Frame")
+    detailsPanel.ZIndex = 3
     detailsPanel.Name = "BlendDetails"
     detailsPanel.BackgroundTransparency = 1
     detailsPanel.Size = UDim2.fromScale(1, 1)
     detailsPanel.Parent = panel
     local ingredientScales: { UIScale } = {}
-    label(detailsPanel, "BLEND VALUE", 0.025, 0.08, 19)
-    local value = label(detailsPanel, "$0", 0.095, 0.235, 64, Style.Gold)
+    local heading = label(detailsPanel, "BLEND VALUE", 0.025, 0.08, 19)
+    local value = label(detailsPanel, Money.Full(math.round(details.Value)), 0.095, 0.235, 64, Style.Gold)
+    value.AnchorPoint = Vector2.new(0.5, 0.5)
+    value.Position = UDim2.fromScale(0.5, 0.215)
     value.ZIndex = 3
     Style.Outline(value).Thickness = 4.5
     local valueScale = Instance.new("UIScale")
     valueScale.Parent = value
-    local beat = label(detailsPanel, "", 0.32, 0.12, 25)
-    beat.ZIndex = 3
-    Style.Outline(beat).Thickness = 3.5
     local categoryText = if #details.Categories > 0 then table.concat(details.Categories, ", ") else "Mixed blend"
-    local categories = label(detailsPanel, "Categories: " .. categoryText, 0.44, 0.20, 18)
-    categories.Position = UDim2.fromScale(0.12, 0.44)
-    categories.Size = UDim2.fromScale(0.84, 0.20)
+    local categories = label(detailsPanel, "Categories: " .. categoryText, 0.34, 0.29, 25)
+    categories.Position = UDim2.fromScale(0.12, 0.34)
+    categories.Size = UDim2.fromScale(0.84, 0.29)
     categories.TextXAlignment = Enum.TextXAlignment.Left
     categories.TextWrapped = true
     local swatch = Instance.new("Frame")
     swatch.AnchorPoint = Vector2.new(0, 0.5)
-    swatch.Position = UDim2.fromScale(0.06, 0.54)
+    swatch.Position = UDim2.fromScale(0.06, 0.485)
     swatch.Size = UDim2.fromOffset(12, 12)
     swatch.BackgroundColor3 = details.Tint
     swatch.BorderSizePixel = 0
@@ -137,7 +129,8 @@ local function show(playerGui: PlayerGui, details: Summary.Details)
     for index, id in details.Ingredients do
         local slot = Instance.new("Frame")
         slot.BackgroundTransparency = 1
-        slot.Position = UDim2.fromScale(0.04 + (index - 1) * 0.31, 0.66)
+        slot.AnchorPoint = Vector2.new(0.5, 0.5)
+        slot.Position = UDim2.fromScale(0.19 + (index - 1) * 0.31, 0.815)
         slot.Size = UDim2.fromScale(0.30, 0.31)
         slot.Parent = detailsPanel
         local image = Instance.new("ImageLabel")
@@ -176,89 +169,27 @@ local function show(playerGui: PlayerGui, details: Summary.Details)
             if active ~= gui or not gui.Parent then
                 return
             end
-            showcase:Destroy()
+            CupReveal.SlideToCorner(showcase)
+            -- Reserve matching margins so the cup never shifts the header.
+            heading.Position = UDim2.fromScale(0.23, 0.025)
+            heading.Size = UDim2.fromScale(0.54, 0.08)
+            value.Size = UDim2.fromScale(0.54, 0.235)
             detailsPanel.Visible = true
         end
         for index, ingredientScale in ingredientScales do
-            task.delay((index - 1) * 0.07, function()
+            task.delay((index - 1) * 0.05, function()
                 if active == gui and gui.Parent then
                     TweenService:Create(ingredientScale, TweenInfo.new(0.22, Enum.EasingStyle.Back), { Scale = 1 })
                         :Play()
                 end
             end)
         end
-        local total = 0
-        local modifiers: { string } = {}
-        local pulse: Tween? = nil
-        local function pop(amount: number)
-            if pulse then
-                pulse:Cancel()
-            end
-            valueScale.Scale = amount
-            local tween = TweenService:Create(valueScale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 })
-            pulse = tween
-            tween:Play()
-        end
-        local function count(amount: number, heading: string, duration: number, color: Color3, modifier: boolean?)
-            if amount <= 0 or active ~= gui or not gui.Parent then
-                return
-            end
-            beat.TextColor3 = color
-            value.TextColor3 = color
-            if modifier then
-                table.insert(modifiers, heading)
-                beat.Text = heading .. "  +" .. Money.Full(math.round(amount))
-                pop(1.12)
-            else
-                beat.Text = heading
-            end
-            local elapsed, lastTick = 0, -1
-            repeat
-                local progress = math.min(elapsed / duration, 1)
-                value.Text = Money.Full(math.round(total + amount * progress))
-                local step = math.floor(progress * (if modifier then 2 else 4))
-                if step ~= lastTick then
-                    playTick((if modifier then 1.12 else 0.92) + step * 0.12)
-                    lastTick = step
-                end
-                if progress == 1 then
-                    break
-                end
-                elapsed += RunService.Heartbeat:Wait()
-            until active ~= gui or not gui.Parent
-            total += amount
-        end
-        count(details.BaseValue, "BASE", 0.39, Style.Gold)
-        count(details.RipenessValue, "RIPE", 0.29, palette.Ripe, true)
-        count(details.MysteryValue, "MYSTERY", 0.29, palette.Mystery, true)
-        local stolen = if details.StolenCount > 1 then "STOLEN ×" .. tostring(details.StolenCount) else "STOLEN"
-        count(details.StolenValue, stolen, 0.29, palette.Stolen, true)
-        local comboColor = details.ComboColor
-        if comboColor then
-            count(
-                details.ColorValue,
-                string.upper(comboColor) .. " ×3",
-                0.31,
-                ComboStyle.Colors[comboColor] or Style.White,
-                true
-            )
-        end
-        local identical = if details.ComboIngredient then Ingredients[details.ComboIngredient] else nil
-        if identical then
-            local name = string.upper(identical.DisplayName or identical.Id)
-            count(details.IdenticalValue, name .. " ×3", 0.31, ComboStyle.Identical, true)
-        end
-        if active ~= gui or not gui.Parent then
-            return
-        end
-        if #modifiers > 0 then
-            burst(panel, beat.TextColor3)
-        end
-        value.Text = Money.Full(math.round(details.Value))
-        value.TextColor3 = Style.Gold
-        beat.TextColor3 = Style.White
-        beat.Text = table.concat(modifiers, "  •  ")
-        pop(1.19)
+        playTick(1.25)
+        burst(panel, details.Tint)
+        valueScale.Scale = 0.72
+        TweenService
+            :Create(valueScale, TweenInfo.new(0.23, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+            :Play()
         task.wait(4)
         if active == gui and gui.Parent then
             local exit = TweenService:Create(panel, TweenInfo.new(0.2), { Position = UDim2.fromScale(0.5, -0.55) })
