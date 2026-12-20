@@ -20,19 +20,16 @@ local function buildComic(layer: ScreenGui)
     for index, beat in Intro.Comic do
         local frame = Instance.new("ImageLabel")
         frame.Name = "Panel" .. beat.Panel
-        frame.AnchorPoint = Vector2.new(0.5, 0.5)
-        local slot = beat.Panel - 1
-        frame.Position = UDim2.fromScale(0.255 + (slot % 2) * 0.49, 0.255 + math.floor(slot / 2) * 0.49)
-        frame.Size = UDim2.fromScale(0.475, 0.465)
+        frame.Size = UDim2.fromScale(1, 1)
         frame.BackgroundColor3, frame.BorderSizePixel = Color3.new(1, 1, 1), 0
-        frame.Image, frame.ScaleType = beat.Image, Enum.ScaleType.Fit
+        frame.Image, frame.ScaleType = beat.Image, Enum.ScaleType.Crop
         frame.Visible = false
         frame.Parent = page
         frames[index] = frame
 
         if beat.Text then
             local label = Instance.new("TextLabel")
-            label.Size, label.Position = UDim2.fromScale(1, 0.23), UDim2.fromScale(0, 0.77)
+            label.Size, label.Position = UDim2.fromScale(1, 0.13), UDim2.fromScale(0, 0.87)
             label.BackgroundColor3, label.BorderSizePixel = frame.BackgroundColor3, 0
             label.TextColor3 = if beat.Panel == 2 then Color3.fromRGB(204, 30, 49) else page.BackgroundColor3
             label.Font, label.TextScaled, label.Text = Enum.Font.FredokaOne, true, beat.Text
@@ -44,27 +41,26 @@ local function buildComic(layer: ScreenGui)
     end
 
     -- Use server time even on late joins. Keep the prior image until its replacement loads.
-    local shown: { [number]: number } = {}
+    local shown = 1
+    frames[shown].Visible = true
     return function(elapsed: number)
         page.Visible = elapsed < Intro.DropAt
         if not page.Visible then
             return
         end
+        local target = 1
         local start = 0
         for index, beat in Intro.Comic do
             if elapsed < start then
                 break
             end
-            local previous = shown[beat.Panel]
-            local frame = frames[index]
-            if not previous or (index > previous and frame.IsLoaded) then
-                if previous then
-                    frames[previous].Visible = false
-                end
-                frame.Visible = true
-                shown[beat.Panel] = index
-            end
+            target = index
             start += beat.Seconds
+        end
+        if target ~= shown and frames[target].IsLoaded then
+            frames[shown].Visible = false
+            frames[target].Visible = true
+            shown = target
         end
     end
 end
@@ -72,7 +68,8 @@ end
 local function buildOverlay(playerGui: PlayerGui)
     local layer = Instance.new("ScreenGui")
     layer.Name, layer.DisplayOrder, layer.ResetOnSpawn = "PreTutorialIntro", 75, false
-    layer.IgnoreGuiInset = true
+    layer.ScreenInsets = Enum.ScreenInsets.None
+    layer.ClipToDeviceSafeArea = false
 
     local renderComic = buildComic(layer)
     local streaks = {}

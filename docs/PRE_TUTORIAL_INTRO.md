@@ -1,12 +1,12 @@
 # Pre-tutorial intro
 
-Four panels fill a two-by-two page in reading order. Seven timed frames run for 5.9 seconds after the preload lead. The fall types “Guess I'll be working my way back up...” and touchdown types “I have to make smoothies!?” with the thud and dust puff.
+Four full-screen scenes play one at a time. Seven timed frames run for 5.9 seconds after the preload lead. The fall types “Guess I'll be working my way back up...” and touchdown types “I have to make smoothies!?” with the thud and dust puff.
 
 ## Swapping the comic art
 
-Edit the `comic` rows in `src/shared/Constants/PreTutorialIntro.luau`. Each row sets the panel (1–4), Roblox image URI and hold duration in seconds. Earlier panels stay on screen. Delete the panel 4 rows for three scenes. The server and client calculate drop time from the sum of all holds.
+Edit the `comic` rows in `src/shared/Constants/PreTutorialIntro.luau`. Each row sets the panel (1–4), Roblox image URI and hold duration in seconds. Each frame replaces the previous one when loaded. Delete the panel 4 rows for three scenes. The server and client calculate drop time from the sum of all holds.
 
-For a reveal, export two images with identical dimensions and framing. Leave the detail white in the first export and draw it in the second. Put their IDs in consecutive rows with the same panel number, then remove the temporary `Text` field. For example, panel 2 holds the blank payment screen for 0.65 seconds and the declined message for 1.1 seconds. The placeholders reuse game art with temporary lettering. Images fit without cropping, with white space around them if needed.
+For a reveal, export two images with identical dimensions and framing. Leave the detail white in the first export and draw it in the second. Put their IDs in consecutive rows with the same panel number, then remove the temporary `Text` field. For example, panel 2 holds the blank payment screen for 0.65 seconds and the declined message for 1.1 seconds. The placeholders reuse game art with temporary lettering. Art fills the screen edge to edge without stretching. Keep lettering and reveal details near the center since different screen shapes crop the sides or the top and bottom.
 
 The owning client positions the avatar and camera together on each render frame. The server anchors at the origin, then places and releases the real character at the landing point. Other players see the authoritative spawn and landing positions.
 
