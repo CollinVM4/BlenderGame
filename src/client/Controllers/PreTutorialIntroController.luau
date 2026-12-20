@@ -9,17 +9,72 @@ local Intro = require(game:GetService("ReplicatedStorage").Shared.Constants.PreT
 local Controller = {}
 local RENDER_STEP = "PreTutorialIntro"
 
+local function buildComic(layer: ScreenGui)
+    local page = Instance.new("Frame")
+    page.Name, page.Size = "OpeningComic", UDim2.fromScale(1, 1)
+    page.BackgroundColor3, page.BorderSizePixel = Color3.fromRGB(18, 14, 23), 0
+    page.Active = true
+    page.Parent = layer
+
+    local frames: { ImageLabel } = {}
+    for index, beat in Intro.Comic do
+        local frame = Instance.new("ImageLabel")
+        frame.Name = "Panel" .. beat.Panel
+        frame.AnchorPoint = Vector2.new(0.5, 0.5)
+        local slot = beat.Panel - 1
+        frame.Position = UDim2.fromScale(0.255 + (slot % 2) * 0.49, 0.255 + math.floor(slot / 2) * 0.49)
+        frame.Size = UDim2.fromScale(0.475, 0.465)
+        frame.BackgroundColor3, frame.BorderSizePixel = Color3.new(1, 1, 1), 0
+        frame.Image, frame.ScaleType = beat.Image, Enum.ScaleType.Fit
+        frame.Visible = false
+        frame.Parent = page
+        frames[index] = frame
+
+        if beat.Text then
+            local label = Instance.new("TextLabel")
+            label.Size, label.Position = UDim2.fromScale(1, 0.23), UDim2.fromScale(0, 0.77)
+            label.BackgroundColor3, label.BorderSizePixel = frame.BackgroundColor3, 0
+            label.TextColor3 = if beat.Panel == 2 then Color3.fromRGB(204, 30, 49) else page.BackgroundColor3
+            label.Font, label.TextScaled, label.Text = Enum.Font.FredokaOne, true, beat.Text
+            label.Parent = frame
+            local size = Instance.new("UITextSizeConstraint")
+            size.MaxTextSize = 42
+            size.Parent = label
+        end
+    end
+
+    -- Use server time even on late joins. Keep the prior image until its replacement loads.
+    local shown: { [number]: number } = {}
+    return function(elapsed: number)
+        page.Visible = elapsed < Intro.DropAt
+        if not page.Visible then
+            return
+        end
+        local start = 0
+        for index, beat in Intro.Comic do
+            if elapsed < start then
+                break
+            end
+            local previous = shown[beat.Panel]
+            local frame = frames[index]
+            if not previous or (index > previous and frame.IsLoaded) then
+                if previous then
+                    frames[previous].Visible = false
+                end
+                frame.Visible = true
+                shown[beat.Panel] = index
+            end
+            start += beat.Seconds
+        end
+    end
+end
+
 local function buildOverlay(playerGui: PlayerGui)
     local layer = Instance.new("ScreenGui")
     layer.Name, layer.DisplayOrder, layer.ResetOnSpawn = "PreTutorialIntro", 75, false
     layer.IgnoreGuiInset = true
 
-    local card = Instance.new("ImageLabel")
-    card.Name, card.Size = "OpeningPlaceholder", UDim2.fromScale(1, 1)
-    card.BackgroundColor3, card.BorderSizePixel = Color3.new(0, 0, 0), 0
-    card.Image, card.ScaleType = Intro.OpeningImageId, Enum.ScaleType.Fit
-    card.Active = true
-    card.Parent = layer
+    local renderComic = buildComic(layer)
     local streaks = {}
     local random = Random.new(741)
     for index = 1, 18 do
@@ -53,7 +108,7 @@ local function buildOverlay(playerGui: PlayerGui)
     stroke.Parent = caption
 
     layer.Parent = playerGui
-    return layer, card, caption, streaks
+    return layer, renderComic, caption, streaks
 end
 
 local function landingDust(character: Model, landing: Vector3)
@@ -88,8 +143,8 @@ function Controller.Init()
     impact.Parent = SoundService
     task.spawn(function()
         local assets: { Instance | string } = { impact }
-        if Intro.OpeningImageId ~= "" then
-            table.insert(assets, Intro.OpeningImageId)
+        for _, beat in Intro.Comic do
+            table.insert(assets, beat.Image)
         end
         pcall(function()
             ContentProvider:PreloadAsync(assets)
@@ -121,7 +176,7 @@ function Controller.Init()
             return
         end
 
-        local layer, card, caption, streaks = buildOverlay(playerGui)
+        local layer, renderComic, caption, streaks = buildOverlay(playerGui)
         local showingLandingCaption = false
         local previousCameraType = camera.CameraType
         local pivotOffset = root.CFrame:ToObjectSpace(character:GetPivot())
@@ -139,8 +194,8 @@ function Controller.Init()
             local eye = at.Position + airborneOffset:Lerp(landedOffset, settle)
             camera.CFrame = CFrame.lookAt(eye, aim)
             camera.Focus = CFrame.new(aim)
-            card.Visible = elapsed < Intro.DropAt
-            caption.Visible = not card.Visible
+            renderComic(elapsed)
+            caption.Visible = elapsed >= Intro.DropAt
 
             local falling = progress > 0 and progress < 1
             local speed = math.sin(progress * math.pi) ^ 0.55

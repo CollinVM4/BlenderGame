@@ -1,5 +1,21 @@
 --!strict
-local DROP_AT = 0.65
+-- Each row holds for Seconds. Repeat a panel number to replace its art in place.
+-- Remove the optional Text fields once lettering is baked into the images.
+type Beat = { Panel: number, Image: string, Seconds: number, Text: string? }
+local comic: { Beat } = {
+    { Panel = 1, Image = "rbxassetid://112617912795291", Seconds = 1.1, Text = "One last snack..." },
+    { Panel = 2, Image = "rbxassetid://122284146591659", Seconds = 0.65 },
+    { Panel = 2, Image = "rbxassetid://122284146591659", Seconds = 1.1, Text = "PAYMENT DECLINED" },
+    { Panel = 3, Image = "rbxassetid://108414816898275", Seconds = 0.55 },
+    { Panel = 3, Image = "rbxassetid://108414816898275", Seconds = 1.0, Text = "I'll work it off!" },
+    { Panel = 4, Image = "rbxassetid://106569294229540", Seconds = 0.55 },
+    { Panel = 4, Image = "rbxassetid://106569294229540", Seconds = 0.95, Text = "WAIT... WHERE?!" },
+}
+
+local DROP_AT = 0
+for _, beat in comic do
+    DROP_AT += beat.Seconds
+end
 local LAND_AT = DROP_AT + 2.75
 
 local Intro = {
@@ -9,13 +25,13 @@ local Intro = {
     AttachmentName = "PreTutorialDropOrigin",
     FallbackHeight = 180,
     LeadSeconds = 0.9,
-    OpeningImageId = "",
+    Comic = comic,
     DropAt = DROP_AT,
     LandAt = LAND_AT,
     FinishAt = LAND_AT + 1.85,
     GraphemesPerSecond = 29,
-    FallCaption = "ALWAYS READ THE TERMS & CONDITIONS!",
-    LandingCaption = "Guess I'm selling smoothies.",
+    FallCaption = "Guess I'll be working my way back up...",
+    LandingCaption = "I have to make smoothies!?",
     LandingSoundId = "rbxassetid://82560925076544",
 }
 
