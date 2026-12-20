@@ -100,7 +100,7 @@ local function show(playerGui: PlayerGui, details: Summary.Details)
     detailsPanel.Size = UDim2.fromScale(1, 1)
     detailsPanel.Parent = panel
     local ingredientScales: { UIScale } = {}
-    label(detailsPanel, "BLEND VALUE", 0.025, 0.08, 19)
+    local heading = label(detailsPanel, "BLEND VALUE", 0.025, 0.08, 19)
     local value = label(detailsPanel, Money.Full(math.round(details.Value)), 0.095, 0.235, 64, Style.Gold)
     value.AnchorPoint = Vector2.new(0.5, 0.5)
     value.Position = UDim2.fromScale(0.5, 0.215)
@@ -168,7 +168,11 @@ local function show(playerGui: PlayerGui, details: Summary.Details)
             if active ~= gui or not gui.Parent then
                 return
             end
-            showcase:Destroy()
+            CupReveal.SlideToCorner(showcase)
+            heading.Position = UDim2.fromScale(0.24, 0.025)
+            heading.Size = UDim2.fromScale(0.72, 0.08)
+            value.Position = UDim2.fromScale(0.60, 0.215)
+            value.Size = UDim2.fromScale(0.72, 0.235)
             detailsPanel.Visible = true
         end
         for index, ingredientScale in ingredientScales do
