@@ -5,8 +5,8 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Geometry = require(Shared.IngredientPreviewGeometry)
 local Style = require(Shared.Constants.DialogueTextStyle)
 
-local Reveal = { Duration = 0.45 }
-local SilhouetteDuration = 0.12
+local Reveal = { Duration = 0.60 }
+local SilhouetteDuration = 0.26
 
 function Reveal.Mount(parent: Frame, tint: Color3): Frame?
     local assets = Shared:FindFirstChild("ScrapbookPreviewAssets")
@@ -91,18 +91,21 @@ function Reveal.Mount(parent: Frame, tint: Color3): Frame?
     end
     pose()
     local scale = Instance.new("UIScale")
-    scale.Scale = 0.72
+    scale.Scale = 0.62
     scale.Parent = hero
-    local animation = RunService.RenderStepped:Connect(function(delta)
-        local previous = elapsed
+    local animation: RBXScriptConnection
+    animation = RunService.RenderStepped:Connect(function(delta)
         elapsed += delta
-        if previous < SilhouetteDuration and elapsed >= SilhouetteDuration then
+        if elapsed >= SilhouetteDuration then
             viewport.ImageColor3 = Style.White
-            TweenService
-                :Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
-                :Play()
+            local progress = math.min((elapsed - SilhouetteDuration) / (Reveal.Duration - SilhouetteDuration), 1)
+            -- One large overshoot and a smaller recoil before the cup slides away.
+            scale.Scale = 1 - 0.38 * (1 - progress) ^ 1.5 * math.cos(progress * 3 * math.pi)
         end
         pose()
+        if elapsed >= Reveal.Duration then
+            animation:Disconnect()
+        end
     end)
     hero.Destroying:Once(function()
         animation:Disconnect()
@@ -110,6 +113,13 @@ function Reveal.Mount(parent: Frame, tint: Color3): Frame?
 
     hero.Parent = parent
     return hero
+end
+
+function Reveal.SlideToCorner(hero: Frame)
+    TweenService:Create(hero, TweenInfo.new(0.24, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
+        Position = UDim2.fromScale(0.115, 0.17),
+        Size = UDim2.fromScale(0.20, 0.30),
+    }):Play()
 end
 
 return Reveal
