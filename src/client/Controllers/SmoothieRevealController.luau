@@ -95,6 +95,7 @@ local function show(playerGui: PlayerGui, details: Summary.Details)
     scale.Parent = panel
 
     local detailsPanel = Instance.new("Frame")
+    detailsPanel.ZIndex = 3
     detailsPanel.Name = "BlendDetails"
     detailsPanel.BackgroundTransparency = 1
     detailsPanel.Size = UDim2.fromScale(1, 1)
@@ -169,10 +170,10 @@ local function show(playerGui: PlayerGui, details: Summary.Details)
                 return
             end
             CupReveal.SlideToCorner(showcase)
-            heading.Position = UDim2.fromScale(0.24, 0.025)
-            heading.Size = UDim2.fromScale(0.72, 0.08)
-            value.Position = UDim2.fromScale(0.60, 0.215)
-            value.Size = UDim2.fromScale(0.72, 0.235)
+            -- Reserve matching margins so the cup never shifts the header.
+            heading.Position = UDim2.fromScale(0.23, 0.025)
+            heading.Size = UDim2.fromScale(0.54, 0.08)
+            value.Size = UDim2.fromScale(0.54, 0.235)
             detailsPanel.Visible = true
         end
         for index, ingredientScale in ingredientScales do
