@@ -19,14 +19,10 @@ smoothiePrompt.ActionText, smoothiePrompt.ClickablePrompt, smoothiePrompt.HoldDu
 prompts.PromptShown:Fire(smoothiePrompt, "Keyboard")
 local smoothieGui = playerGui:FindFirstChild("SmoothiePickupPromptDisplay")
 check(smoothieGui ~= nil and smoothieView.Width > style.BillboardSize.X, "smoothie panel wider than fruit")
+check(smoothieGui:FindFirstChild("SmoothieValue").Text == "$9,250", "world smoothie displays the authoritative value")
 check(
-    smoothieGui:FindFirstChild("SmoothieValue").Text == "$9,250 blend value",
-    "world smoothie displays the authoritative value"
-)
-check(
-    smoothieGui:FindFirstChild("SmoothieColors").Text == "Order colors: Red / Yellow"
-        and smoothieGui:FindFirstChild("SmoothieDescription").Text == "Fruit • Sweet",
-    "world smoothie exposes real order colors and blend traits"
+    smoothieGui:FindFirstChild("SmoothieCategories").Text == "Categories: Red, Yellow, Fruit, Sweet",
+    "world smoothie groups colors and traits on one line"
 )
 check(
     smoothieGui:FindFirstChild("SmoothieIngredients").Text == "Strawberry + Banana + Strawberry",
@@ -43,8 +39,14 @@ end
 function smoothiePrompt:InputHoldEnd()
     endCount += 1
 end
+smoothieObject:SetAttribute("SmoothieColors", "None")
+smoothieObject:SetAttribute("SmoothieDescription", "Fruit • Sweet")
 prompts.PromptShown:Fire(smoothiePrompt, "Touch")
 smoothieGui = playerGui:FindFirstChild("SmoothiePickupPromptDisplay")
+check(
+    smoothieGui:FindFirstChild("SmoothieCategories").Text == "Categories: Fruit, Sweet",
+    "missing colors leave only the traits"
+)
 local target = touchTarget(smoothieGui)
 check(
     not smoothieGui.Active and target.Parent.Active and target.Size.X.Scale == 1 and target.Size.Y.Scale == 1,
