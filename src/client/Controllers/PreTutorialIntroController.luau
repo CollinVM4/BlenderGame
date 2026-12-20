@@ -9,17 +9,57 @@ local Intro = require(game:GetService("ReplicatedStorage").Shared.Constants.PreT
 local Controller = {}
 local RENDER_STEP = "PreTutorialIntro"
 
+local function buildComic(layer: ScreenGui)
+    local page = Instance.new("ImageLabel")
+    page.Name, page.Size = "OpeningComic", UDim2.fromScale(1, 1)
+    page.BackgroundColor3, page.BorderSizePixel = Color3.new(1, 1, 1), 0
+    page.ScaleType = Enum.ScaleType.Crop
+    page.Active = true
+    page.Parent = layer
+
+    local label = Instance.new("TextLabel")
+    label.Size, label.Position = UDim2.fromScale(1, 0.13), UDim2.fromScale(0, 0.87)
+    label.BackgroundColor3, label.BorderSizePixel = page.BackgroundColor3, 0
+    label.Font, label.TextScaled = Enum.Font.FredokaOne, true
+    label.Parent = page
+    local size = Instance.new("UITextSizeConstraint")
+    size.MaxTextSize = 42
+    size.Parent = label
+
+    -- Advance on server time even if a texture is still loading.
+    local shown = 0
+    return function(elapsed: number)
+        page.Visible = elapsed < Intro.DropAt
+        if not page.Visible then
+            return
+        end
+        local target = 1
+        local start = 0
+        for index, beat in Intro.Comic do
+            if elapsed < start then
+                break
+            end
+            target = index
+            start += beat.Seconds
+        end
+        if target ~= shown then
+            local beat = Intro.Comic[target]
+            page.Image = beat.Image
+            label.Text = beat.Text or ""
+            label.Visible = beat.Text ~= nil
+            label.TextColor3 = if beat.Panel == 2 then Color3.fromRGB(204, 30, 49) else Color3.fromRGB(18, 14, 23)
+            shown = target
+        end
+    end
+end
+
 local function buildOverlay(playerGui: PlayerGui)
     local layer = Instance.new("ScreenGui")
     layer.Name, layer.DisplayOrder, layer.ResetOnSpawn = "PreTutorialIntro", 75, false
-    layer.IgnoreGuiInset = true
+    layer.ScreenInsets = Enum.ScreenInsets.None
+    layer.ClipToDeviceSafeArea = false
 
-    local card = Instance.new("ImageLabel")
-    card.Name, card.Size = "OpeningPlaceholder", UDim2.fromScale(1, 1)
-    card.BackgroundColor3, card.BorderSizePixel = Color3.new(0, 0, 0), 0
-    card.Image, card.ScaleType = Intro.OpeningImageId, Enum.ScaleType.Fit
-    card.Active = true
-    card.Parent = layer
+    local renderComic = buildComic(layer)
     local streaks = {}
     local random = Random.new(741)
     for index = 1, 18 do
@@ -53,7 +93,7 @@ local function buildOverlay(playerGui: PlayerGui)
     stroke.Parent = caption
 
     layer.Parent = playerGui
-    return layer, card, caption, streaks
+    return layer, renderComic, caption, streaks
 end
 
 local function landingDust(character: Model, landing: Vector3)
@@ -88,8 +128,8 @@ function Controller.Init()
     impact.Parent = SoundService
     task.spawn(function()
         local assets: { Instance | string } = { impact }
-        if Intro.OpeningImageId ~= "" then
-            table.insert(assets, Intro.OpeningImageId)
+        for _, beat in Intro.Comic do
+            table.insert(assets, beat.Image)
         end
         pcall(function()
             ContentProvider:PreloadAsync(assets)
@@ -121,7 +161,7 @@ function Controller.Init()
             return
         end
 
-        local layer, card, caption, streaks = buildOverlay(playerGui)
+        local layer, renderComic, caption, streaks = buildOverlay(playerGui)
         local showingLandingCaption = false
         local previousCameraType = camera.CameraType
         local pivotOffset = root.CFrame:ToObjectSpace(character:GetPivot())
@@ -139,8 +179,8 @@ function Controller.Init()
             local eye = at.Position + airborneOffset:Lerp(landedOffset, settle)
             camera.CFrame = CFrame.lookAt(eye, aim)
             camera.Focus = CFrame.new(aim)
-            card.Visible = elapsed < Intro.DropAt
-            caption.Visible = not card.Visible
+            renderComic(elapsed)
+            caption.Visible = elapsed >= Intro.DropAt
 
             local falling = progress > 0 and progress < 1
             local speed = math.sin(progress * math.pi) ^ 0.55

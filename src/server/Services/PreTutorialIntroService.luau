@@ -11,7 +11,7 @@ local function skyOrigin(landing: CFrame, plot: Instance?): Vector3
     local mapMarker = if mapFolder then mapFolder:FindFirstChild(Intro.AttachmentName, true) else nil
     for _, marker in { localMarker, mapMarker } do
         if marker and marker:IsA("Attachment") and marker.WorldPosition.Y > landing.Position.Y + 32 then
-            return marker.WorldPosition
+            return marker.WorldPosition + Vector3.new(0, Intro.MarkerLift, 0)
         end
     end
     return landing.Position + Vector3.new(0, Intro.FallbackHeight, 0)
