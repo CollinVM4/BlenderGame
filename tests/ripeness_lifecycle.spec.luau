@@ -10,20 +10,25 @@ owner.SetAttribute = function(self, name, value)
     end
     setAttribute(self, name, value)
 end
+owner:SetAttribute("TutorialStage", "ClaimPlot")
+carry(owner, "Strawberry")
+setup(inventory.Deposit(owner, "Strawberry", 3), "store during beginner tutorial")
+local first = slot(owner).Ingredients[1].ItemId
+check(signals == 0, "tutorial storage leaves the ripeness hint available")
+owner:SetAttribute("TutorialStage", "Complete")
+check(signals == 0, "completion alone does not show a deferred hint")
 grant(owner, "tutorial-smoothie")
 setup(press(owner, "STORE", 1), "store smoothie")
 check(signals == 0, "smoothie store does not signal ripeness")
 carry(owner, "Strawberry")
 check(not inventory.Deposit(owner, "Strawberry", 1) and signals == 0, "failed store does not signal")
-setup(inventory.Deposit(owner, "Strawberry", 3), "store first strawberry")
-local first = slot(owner).Ingredients[1].ItemId
-check(signals == 1, "first successful ingredient store signals once")
 now += 40
-carry(owner, "Strawberry")
 setup(inventory.Deposit(owner, "Strawberry", 3), "second strawberry")
+check(signals == 1, "first successful post-tutorial ingredient store signals once")
 now += 55
 carry(owner, "Strawberry")
 setup(inventory.Deposit(owner, "Strawberry", 3), "third strawberry")
+check(signals == 1, "subsequent stores do not repeat tutorial")
 now += 25
 local refreshed = 0
 inventory.StashChanged:Connect(function(p)
@@ -74,7 +79,6 @@ now += 39
 check(not slot(enemy, 4).Ingredients[1].IsRipe, "carrying and world time did not age partial")
 now += 1
 check(slot(enemy, 4).Ingredients[1].IsRipe, "partial resumes and resolves lazily")
-check(signals == 1, "subsequent stores do not repeat tutorial")
 
 -- Ripe unit survives the real world -> blender -> cup -> stash -> theft path.
 setup(inventory.Withdraw(enemy, 3), "take original ripe unit")

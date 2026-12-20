@@ -1463,7 +1463,11 @@ local function depositSelected(player: Player, itemType: string, key: string, in
         slot.Capacity = capacity
     end
     slot.ItemType = record.ItemType
-    if record.ItemType == "Ingredient" and player:GetAttribute("RipenessTutorialShown") ~= true then
+    if
+        record.ItemType == "Ingredient"
+        and player:GetAttribute("TutorialStage") == "Complete"
+        and player:GetAttribute("RipenessTutorialShown") ~= true
+    then
         player:SetAttribute("RipenessTutorialShown", true)
     end
     removeAt(player, table.find(held[player], record))
