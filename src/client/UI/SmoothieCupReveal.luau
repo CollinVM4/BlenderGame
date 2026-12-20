@@ -5,7 +5,8 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Geometry = require(Shared.IngredientPreviewGeometry)
 local Style = require(Shared.Constants.DialogueTextStyle)
 
-local Reveal = { Duration = 0.95 }
+local Reveal = { Duration = 0.45 }
+local SilhouetteDuration = 0.12
 
 function Reveal.Mount(parent: Frame, tint: Color3): Frame?
     local assets = Shared:FindFirstChild("ScrapbookPreviewAssets")
@@ -61,6 +62,7 @@ function Reveal.Mount(parent: Frame, tint: Color3): Frame?
     viewport.Name = "CupViewport"
     viewport.BackgroundTransparency = 1
     viewport.Size = UDim2.fromScale(1, 1)
+    viewport.ImageColor3 = Color3.new(0, 0, 0)
     viewport.ZIndex = 2
     viewport.Ambient = Color3.fromRGB(195, 195, 210)
     viewport.LightColor = Style.White
@@ -82,26 +84,31 @@ function Reveal.Mount(parent: Frame, tint: Color3): Frame?
     local tilt = CFrame.Angles(0, 0, math.rad(-24))
     local elapsed = 0
     local function pose()
-        local progress = math.clamp(elapsed / (Reveal.Duration - 0.14), 0, 1)
+        local progress = math.clamp(elapsed / (Reveal.Duration - 0.06), 0, 1)
         local easedTurn = 1 - (1 - progress) ^ 1.4
-        model:PivotTo(tilt * CFrame.Angles(0, math.rad(-40 + 360 * easedTurn), 0) * pivot)
+        model:PivotTo(tilt * CFrame.Angles(0, math.rad(-100 + 150 * easedTurn), 0) * pivot)
         rays.Rotation = -16 + progress * 31
     end
     pose()
+    local scale = Instance.new("UIScale")
+    scale.Scale = 0.72
+    scale.Parent = hero
     local animation = RunService.RenderStepped:Connect(function(delta)
+        local previous = elapsed
         elapsed += delta
+        if previous < SilhouetteDuration and elapsed >= SilhouetteDuration then
+            viewport.ImageColor3 = Style.White
+            TweenService
+                :Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+                :Play()
+        end
         pose()
     end)
     hero.Destroying:Once(function()
         animation:Disconnect()
     end)
 
-    local scale = Instance.new("UIScale")
-    scale.Scale = 0.42
-    scale.Parent = hero
     hero.Parent = parent
-    TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
-        :Play()
     return hero
 end
 
