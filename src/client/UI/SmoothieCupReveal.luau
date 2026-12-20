@@ -5,8 +5,10 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Geometry = require(Shared.IngredientPreviewGeometry)
 local Style = require(Shared.Constants.DialogueTextStyle)
 
-local Reveal = { Duration = 0.60 }
-local SilhouetteDuration = 0.26
+local SilhouetteDuration = 0.50
+local BounceDuration = 0.34
+local ColorHoldDuration = 0.26
+local Reveal = { Duration = SilhouetteDuration + BounceDuration + ColorHoldDuration }
 
 function Reveal.Mount(parent: Frame, tint: Color3): Frame?
     local assets = Shared:FindFirstChild("ScrapbookPreviewAssets")
@@ -84,28 +86,28 @@ function Reveal.Mount(parent: Frame, tint: Color3): Frame?
     local tilt = CFrame.Angles(0, 0, math.rad(-24))
     local elapsed = 0
     local function pose()
-        local progress = math.clamp(elapsed / (Reveal.Duration - 0.06), 0, 1)
+        local progress = math.clamp(elapsed / (SilhouetteDuration + BounceDuration), 0, 1)
         local easedTurn = 1 - (1 - progress) ^ 1.4
         model:PivotTo(tilt * CFrame.Angles(0, math.rad(-100 + 150 * easedTurn), 0) * pivot)
-        rays.Rotation = -16 + progress * 31
     end
     pose()
     local scale = Instance.new("UIScale")
     scale.Scale = 0.62
     scale.Parent = hero
-    local animation: RBXScriptConnection
-    animation = RunService.RenderStepped:Connect(function(delta)
+    rays.Rotation = -16
+    local animation = RunService.RenderStepped:Connect(function(delta)
+        rays.Rotation = (rays.Rotation + delta * 55) % 360
+        if elapsed >= SilhouetteDuration + BounceDuration then
+            return
+        end
         elapsed += delta
         if elapsed >= SilhouetteDuration then
             viewport.ImageColor3 = Style.White
-            local progress = math.min((elapsed - SilhouetteDuration) / (Reveal.Duration - SilhouetteDuration), 1)
+            local progress = math.min((elapsed - SilhouetteDuration) / BounceDuration, 1)
             -- One large overshoot and a smaller recoil before the cup slides away.
             scale.Scale = 1 - 0.38 * (1 - progress) ^ 1.5 * math.cos(progress * 3 * math.pi)
         end
         pose()
-        if elapsed >= Reveal.Duration then
-            animation:Disconnect()
-        end
     end)
     hero.Destroying:Once(function()
         animation:Disconnect()
