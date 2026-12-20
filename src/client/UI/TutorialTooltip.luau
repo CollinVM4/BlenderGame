@@ -30,7 +30,7 @@ function Tooltip.Show(playerGui: PlayerGui)
     gui.Name = "RipenessTutorial"
     gui.ResetOnSpawn = false
     gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-    gui.DisplayOrder = 15
+    gui.DisplayOrder = 16 -- Stay above StashActions when the player re-enters range.
 
     local card = Instance.new("Frame")
     card.Name = "Card"
