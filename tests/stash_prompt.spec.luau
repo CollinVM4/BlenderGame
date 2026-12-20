@@ -141,6 +141,10 @@ for _, input in { "Touch", "Keyboard", "Gamepad" } do
         )
     end
     services.ProximityPromptService.PromptHidden:Fire(prompt)
+    check(gui.Enabled, "native prompt exclusivity keeps in-range actions visible")
+    root.Position = vec(100, 0, 0)
+    services.RunService.Heartbeat:Fire(0.1)
+    root.Position = vec(0, 0, 0)
     check(not gui.Enabled and not bindings.StashSTORE and not bindings.StashTAKE, "hidden focus dismisses actions")
 end
 local upgradesButton = instance("TextButton")
@@ -226,6 +230,15 @@ check(
 take.Activated:Fire()
 flush()
 check(requests[#requests].Prompt == otherPrompt, "switching focus targets only the new slot")
+
+env.UDim2.new = function(xScale, xOffset, yScale, yOffset)
+    return { X = env.UDim.new(xScale, xOffset), Y = env.UDim.new(yScale, yOffset) }
+end
+env.Enum.PreferredInput = { KeyboardAndMouse = "KeyboardAndMouse", Touch = "Touch" }
+env.Enum.ScreenInsets = { CoreUISafeInsets = "CoreUISafeInsets" }
+env.Enum.TextXAlignment.Left = "Left"
+services.UserInputService.PreferredInput = env.Enum.PreferredInput.KeyboardAndMouse
+loadModule("TutorialTooltip").Show(playerGui)
 root.Position = vec(100, 0, 0)
 services.RunService.Heartbeat:Fire(0.1)
 check(not gui.Enabled, "moving away dismisses controls")
@@ -234,3 +247,8 @@ local afterHide = #requests
 services.ProximityPromptService.PromptTriggered:Fire(otherPrompt, p)
 flush()
 check(#requests == afterHide, "native STORE cannot act after focus dismisses")
+
+root.Position = vec(0, 0, 0)
+services.ProximityPromptService.PromptShown:Fire(otherPrompt, "Keyboard")
+local hint = playerGui:FindFirstChild("RipenessTutorial")
+check(gui.Enabled and hint.DisplayOrder > gui.DisplayOrder, "returning to the stash keeps Take/Store below the hint")
