@@ -10,39 +10,24 @@ local Controller = {}
 local RENDER_STEP = "PreTutorialIntro"
 
 local function buildComic(layer: ScreenGui)
-    local page = Instance.new("Frame")
+    local page = Instance.new("ImageLabel")
     page.Name, page.Size = "OpeningComic", UDim2.fromScale(1, 1)
-    page.BackgroundColor3, page.BorderSizePixel = Color3.fromRGB(18, 14, 23), 0
+    page.BackgroundColor3, page.BorderSizePixel = Color3.new(1, 1, 1), 0
+    page.ScaleType = Enum.ScaleType.Crop
     page.Active = true
     page.Parent = layer
 
-    local frames: { ImageLabel } = {}
-    for index, beat in Intro.Comic do
-        local frame = Instance.new("ImageLabel")
-        frame.Name = "Panel" .. beat.Panel
-        frame.Size = UDim2.fromScale(1, 1)
-        frame.BackgroundColor3, frame.BorderSizePixel = Color3.new(1, 1, 1), 0
-        frame.Image, frame.ScaleType = beat.Image, Enum.ScaleType.Crop
-        frame.Visible = false
-        frame.Parent = page
-        frames[index] = frame
+    local label = Instance.new("TextLabel")
+    label.Size, label.Position = UDim2.fromScale(1, 0.13), UDim2.fromScale(0, 0.87)
+    label.BackgroundColor3, label.BorderSizePixel = page.BackgroundColor3, 0
+    label.Font, label.TextScaled = Enum.Font.FredokaOne, true
+    label.Parent = page
+    local size = Instance.new("UITextSizeConstraint")
+    size.MaxTextSize = 42
+    size.Parent = label
 
-        if beat.Text then
-            local label = Instance.new("TextLabel")
-            label.Size, label.Position = UDim2.fromScale(1, 0.13), UDim2.fromScale(0, 0.87)
-            label.BackgroundColor3, label.BorderSizePixel = frame.BackgroundColor3, 0
-            label.TextColor3 = if beat.Panel == 2 then Color3.fromRGB(204, 30, 49) else page.BackgroundColor3
-            label.Font, label.TextScaled, label.Text = Enum.Font.FredokaOne, true, beat.Text
-            label.Parent = frame
-            local size = Instance.new("UITextSizeConstraint")
-            size.MaxTextSize = 42
-            size.Parent = label
-        end
-    end
-
-    -- Use server time even on late joins. Keep the prior image until its replacement loads.
-    local shown = 1
-    frames[shown].Visible = true
+    -- Advance on server time even if a texture is still loading.
+    local shown = 0
     return function(elapsed: number)
         page.Visible = elapsed < Intro.DropAt
         if not page.Visible then
@@ -57,9 +42,12 @@ local function buildComic(layer: ScreenGui)
             target = index
             start += beat.Seconds
         end
-        if target ~= shown and frames[target].IsLoaded then
-            frames[shown].Visible = false
-            frames[target].Visible = true
+        if target ~= shown then
+            local beat = Intro.Comic[target]
+            page.Image = beat.Image
+            label.Text = beat.Text or ""
+            label.Visible = beat.Text ~= nil
+            label.TextColor3 = if beat.Panel == 2 then Color3.fromRGB(204, 30, 49) else Color3.fromRGB(18, 14, 23)
             shown = target
         end
     end
