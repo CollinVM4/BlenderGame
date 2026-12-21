@@ -2,8 +2,8 @@
 local Players = game:GetService("Players")
 local Controller = {}
 local started = false
-local SHOW_DISTANCE = 6
-local HIDE_DISTANCE = 7
+local SHOW_DISTANCE = 16
+local HIDE_DISTANCE = 19
 local CHECK_INTERVAL = 0.2
 
 function Controller.Init()

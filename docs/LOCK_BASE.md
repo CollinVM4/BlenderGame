@@ -52,7 +52,7 @@ The server-owned world GUI and model movement replicate to every player, includi
 late joiners. Text is written only when the displayed second or state changes. The
 single-line idle text is centered horizontally and vertically; Fredoka, outline,
 color and 65-stud camera culling are retained. The UI uses the exact authored
-attachment with zero offsets and independent 6/7-stud character proximity.
+attachment with zero offsets and independent 16/19-stud character proximity.
 
 Security walls block outsiders while locked. Server-created NoCollisionConstraints exempt owner/
 teammate character parts, and members still collide with other plots' locked walls.
@@ -85,8 +85,8 @@ anchors/enables collision/query/touch on Button as before.
 
 The server publishes occupancy and continues updating Fredoka countdown text.
 Each client checks HumanoidRootPart distance to the attachment's WorldPosition
-every 0.2 seconds: show within 6 studs, retain visibility through 7 studs, hide
-beyond 7. Missing/removed characters and unclaimed plots hide the UI. Camera
+every 0.2 seconds: show within 16 studs, retain visibility through 19 studs, hide
+beyond 19. Missing/removed characters and unclaimed plots hide the UI. Camera
 culling remains at 65 studs to accommodate normal third-person camera offsets.
 `Enabled` is locally controlled, so its server value stays false even when a
 nearby player sees the text. The existing color/outline are retained at size 24.
@@ -166,7 +166,7 @@ doubles; they do not substitute for the Studio acceptance above.
 In Studio Start Server with two players, check the UI is centered exactly on the
 authored Button.LockAttachment, with no 3-stud offset or duplicate display. Move
 the attachment in Studio and verify the origin follows it. Independently move
-each character within 6 studs and beyond 7; one player's visibility must not
+each character within 16 studs and beyond 19; one player's visibility must not
 affect the other. Zoom the normal third-person camera out while remaining near.
 Leave range during a lock, wait, then return and verify the current timer. Release
 and reclaim the plot, respawn nearby and far away, and remove/restore the plot to
