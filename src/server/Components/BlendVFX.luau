@@ -23,7 +23,20 @@ local IngredientOffsets = {
 }
 -- Keep authored values across tag removal/re-entry; detached liquid is hidden.
 -- Weak keys release the cache when a plot's liquid is destroyed and collected.
-local liquidDefaults = setmetatable({} :: { [BasePart]: { Color: Color3, Transparency: number } }, { __mode = "k" })
+type LiquidDefaults = { Color: Color3, Transparency: number, Size: Vector3, CFrame: CFrame }
+local liquidDefaults = setmetatable({} :: { [BasePart]: LiquidDefaults }, { __mode = "k" })
+local PourDuration = 0.6
+
+-- A Roblox cylinder stands on local X, which can point either up or down.
+local function level(full: LiquidDefaults, progress: number): (Vector3, CFrame)
+    local size, cf = full.Size, full.CFrame
+    if progress >= 1 then
+        return size, cf
+    end
+    local vertical = cf.RightVector.Y
+    local height = math.clamp(size.X * progress, 0.001, size.X)
+    return Vector3.new(height, size.Y, size.Z), cf * CFrame.new(math.sign(vertical) * (height - size.X) / 2, 0, 0)
+end
 
 -- Temporary lifecycle diagnostics; never print progress updates every frame.
 local function diagnostic(message: string)
@@ -123,6 +136,23 @@ function BlendVFX.Init(services: any)
         local liquid: BasePart? = nil
         local originalColor = Color3.new(1, 1, 1)
         local finishedTransparency = 0
+        local drain: Tween? = nil
+        local function hideLiquid()
+            local previous = drain
+            drain = nil
+            if previous then
+                previous:Cancel()
+            end
+            local part = liquid
+            if part then
+                local full = liquidDefaults[part]
+                part.Transparency = 1
+                part.Color = originalColor
+                if part.Anchored then
+                    part.Size, part.CFrame = full.Size, full.CFrame
+                end
+            end
+        end
         local function discoverLiquid()
             local container = blender:FindFirstChild("Liquid")
             local nested = container and container:FindFirstChild("Liquid")
@@ -135,7 +165,11 @@ function BlendVFX.Init(services: any)
             diagnostic("liquid container direct=" .. tostring(container ~= nil))
             diagnostic("liquid nested part=" .. tostring(nested ~= nil and nested:IsA("BasePart")))
             diagnostic("liquid descendant candidates=" .. tostring(count))
-            liquid = findLiquid(blender, blender:FindFirstChild("IngredientVisuals"))
+            local found = findLiquid(blender, blender:FindFirstChild("IngredientVisuals"))
+            if found ~= liquid then
+                hideLiquid()
+                liquid = found
+            end
             diagnostic(
                 "liquid found="
                     .. tostring(liquid ~= nil)
@@ -147,7 +181,12 @@ function BlendVFX.Init(services: any)
                     "liquid anchored=" .. tostring(liquid.Anchored) .. " archivable=" .. tostring(liquid.Archivable)
                 )
                 if not liquidDefaults[liquid] then
-                    liquidDefaults[liquid] = { Color = liquid.Color, Transparency = liquid.Transparency }
+                    liquidDefaults[liquid] = {
+                        Color = liquid.Color,
+                        Transparency = liquid.Transparency,
+                        Size = liquid.Size,
+                        CFrame = liquid.CFrame,
+                    }
                 end
                 local defaults = liquidDefaults[liquid]
                 originalColor = defaults.Color
@@ -236,12 +275,10 @@ function BlendVFX.Init(services: any)
             clearIngredients()
             stopActivity()
             lastProgress = 0
-            if liquid then
-                liquid.Color = originalColor
-                liquid.Transparency = 1
-            end
+            hideLiquid()
         end
         local function addIngredient(id: string, index: number, from: CFrame?, item: Types.IngredientItem?)
+            local origin = origin
             if displayed[index] or not origin or not visuals then
                 return
             end
@@ -318,6 +355,33 @@ function BlendVFX.Init(services: any)
             local player = owner
             -- Snapshot avoids observing a half-published state/progress attribute pair.
             local batch = player and services.BlendService.GetSnapshot(player)
+            local part = liquid
+            -- Dispense publishes EMPTY on the next task. Let the pour finish across that reset.
+            if drain and batch and (batch.State == "EMPTY" or batch.State == "DISPENSED") then
+                return
+            end
+            if
+                batch
+                and batch.State == "DISPENSED"
+                and part
+                and part.Anchored
+                and math.abs(part.CFrame.RightVector.Y) > 0.99
+            then
+                local size, cf = level(liquidDefaults[part], 0)
+                local tween = TweenService:Create(part, TweenInfo.new(PourDuration, Enum.EasingStyle.Linear), {
+                    Size = size,
+                    CFrame = cf,
+                })
+                drain = tween
+                tween.Completed:Once(function()
+                    if drain == tween then
+                        drain = nil
+                        reset()
+                    end
+                end)
+                tween:Play()
+                return
+            end
             if not batch or batch.State == "EMPTY" or batch.State == "DISPENSED" then
                 reset()
                 return
@@ -326,11 +390,11 @@ function BlendVFX.Init(services: any)
             local active = batch.Progress > 0
             if not active and not complete then
                 phase = "loaded"
-                if liquid then
-                    liquid.Color = originalColor
-                    liquid.Transparency = 1
-                end
+                hideLiquid()
                 return
+            end
+            if drain then
+                hideLiquid()
             end
             if complete then
                 if phase ~= "complete" then
@@ -360,6 +424,9 @@ function BlendVFX.Init(services: any)
                     liquid.Color = color
                 end
                 local progress = if complete then 1 else math.clamp(batch.Progress / Economy.RequiredProgress, 0, 1)
+                if liquid.Anchored and math.abs(liquid.CFrame.RightVector.Y) > 0.99 then
+                    liquid.Size, liquid.CFrame = level(liquidDefaults[liquid], progress)
+                end
                 -- Preserve the authored endpoint; zero progress is fully hidden.
                 liquid.Transparency = if progress == 1
                     then finishedTransparency
@@ -376,7 +443,7 @@ function BlendVFX.Init(services: any)
             disconnectOwner()
             reset()
             owner = if plot:GetAttribute("OwnerUserId") ~= nil then services.TycoonService.GetOwner(plot) else nil
-            local player = owner
+            local player: Player? = owner
             if player then
                 for _, attribute in { "BlendProgress", "BlendState", "BlendColor" } do
                     table.insert(ownerConnections, player:GetAttributeChangedSignal(attribute):Connect(refresh))

@@ -36,7 +36,7 @@ do
     check(blend.AddProgress(p, wheel, 100), "completion is accepted inside throttle window")
     check(
         presentation[#presentation - 1].Moment == "BlendProgressChanged"
-            and presentation[#presentation - 1].Payload.Progress == 100
+            and presentation[#presentation - 1].Payload.Progress == loadModule("Economy").RequiredProgress
             and presentation[#presentation].Moment == "BlendCompleted",
         "final progress is delivered immediately before completion"
     )
