@@ -14,7 +14,7 @@ TryInput notifies only after Consume succeeds and the batch is published. VFX lo
 
 The user confirmed the current SERVER Play hierarchy contains Blender.Liquid [Model] and its anchored Liquid [Part]. The earlier absent-hierarchy report came from an older Studio/runtime state; that investigation is resolved and no further hierarchy probe is needed.
 
-Discovery selects that exact authored Blender.Liquid.Liquid Part first. Existing fallback paths and late-arrival handling remain defensive compatibility only. No geometry is created, destroyed, reparented, resized, or moved.
+Discovery selects that exact authored Blender.Liquid.Liquid Part first. Existing fallback paths and late-arrival handling remain defensive compatibility only. The anchored cylinder's authored size and pose define a full jar. Its local X axis must be vertical (either direction). The surface rises with normalized progress while the bottom stays fixed. Other orientations and unanchored parts keep the transparency-only effect.
 
 Original Color and finished Transparency are weakly cached per part across reattachment. Empty and zero-progress liquid is hidden, including BLENDING at progress zero. For normalized authoritative progress p, transparency is:
 
@@ -22,7 +22,7 @@ Original Color and finished Transparency are weakly cached per part across reatt
 T = 1 + (authoredFinishedTransparency - 1) * p
 ```
 
-At p=1 the exact cached endpoint is assigned. For an authored finish of 0.2, 0/1/25/50/75/100 percent progress yields 1/0.992/0.8/0.6/0.4/0.2 transparency. The authored endpoint is preserved even if it is 1. Reset restores original Color and hides the part without overwriting its cached finished value. Size/CFrame never change.
+At p=1 the exact cached endpoint is assigned. For an authored finish of 0.2, 0/1/25/50/75/100 percent progress yields 1/0.992/0.8/0.6/0.4/0.2 transparency. The authored endpoint is preserved even if it is 1. Reset restores original Color and hides the part without overwriting its cached finished value. Successful dispense drains the cylinder over 0.6 seconds, even as gameplay resets to EMPTY. The hidden part returns to its authored size and pose. A new batch or ownership change cancels any unfinished drain.
 
 Canonical color is the published BlendColor while developing and Result.Color on completion. Both come from BlendService's single existing ingredient BlendColor mean; the same Result.Color colors the dispensed cup.
 

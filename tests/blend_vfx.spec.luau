@@ -77,6 +77,10 @@ return function(t)
     local liquid = child("Part", "Liquid", child("Model", "Liquid", blender))
     local authoredColor = t.Env.Color3.new(0.1, 0.2, 0.3)
     liquid.Transparency, liquid.Color, liquid.Size = 0.2, authoredColor, t.Env.Vector3.new(3, 2, 3)
+    liquid.Anchored = true
+    liquid.CFrame = frame(0, 5, 0)
+    liquid.CFrame.RightVector = t.Env.Vector3.new(0, -1, 0)
+    liquid.CFrame.UpVector = t.Env.Vector3.new(1, 0, 0)
     local originalSize, originalFrame = liquid.Size, liquid.CFrame
     local puffAttachment1 = child("Attachment", "PuffAttachment1", origin)
     local puffAttachment2 = child("Attachment", "PuffAttachment2", origin)
@@ -115,7 +119,8 @@ return function(t)
     services.Players = { PlayerRemoving = t.Signal() }
     services.TweenService = {
         Create = function(_, object, _, goal)
-            local tween = { Object = object, Goal = goal }
+            local tween = { Object = object, Goal = goal, Completed = t.Signal() }
+            tween.Completed.Once = tween.Completed.Connect
             function tween:Play()
                 self.Played = true
             end
@@ -171,7 +176,7 @@ return function(t)
                 return {}
             end,
         },
-        Enum = { EasingStyle = { Quad = 1 }, EasingDirection = { In = 1 } },
+        Enum = { EasingStyle = { Quad = 1, Linear = 2 }, EasingDirection = { In = 1 } },
         typeof = function(value)
             return if type(value) == "table" and value.R then "Color3" else typeof(value)
         end,
@@ -256,29 +261,29 @@ return function(t)
         },
         PlayerDataService = { IncrementStat = function() end, RecordDiscovery = function() end },
     }
-    if t.PlayerHeadOnly then
+    do
         -- Presentation boundary only; real session transactions are covered by player-head integration.
         local authority = deps.TycoonService
         authority.GetSessionId = function()
-            return "head-vfx-session"
+            return "vfx-session"
         end
         authority.GetSessionOwner = function()
             return currentOwner
         end
         authority.GetMembers = function()
-            return { owner }
+            return { currentOwner }
         end
         authority.GetRequestContext = function()
             return {}
         end
         authority.ValidateActor = function(player)
-            return player == owner
+            return player == currentOwner
         end
         authority.IsMember = function(player, object)
-            return player == owner and object == input
+            return player == currentOwner and (object == input or object == wheel)
         end
         authority.BeginTransaction = function()
-            return "head-vfx-session"
+            return "vfx-session"
         end
         authority.EndTransaction = function() end
     end
@@ -399,7 +404,8 @@ return function(t)
         end
     end
     check(#arrivals > 0, "valid batch has a live arrival effect before start")
-    check(blend.AddProgress(owner, wheel, 1), "valid three-ingredient batch starts")
+    local required = load("Economy").RequiredProgress
+    check(blend.AddProgress(owner, wheel, required * 0.01), "valid three-ingredient batch starts")
     local stopped = true
     for _, animation in arrivals do
         stopped = stopped and animation.Cancelled and animation.Object.Destroyed
@@ -411,13 +417,15 @@ return function(t)
         "start reveals faint canonical liquid"
     )
     check(math.abs(liquid.Transparency - 0.992) < 1e-9, "first positive progress uses hidden-to-authored interpolation")
-    blend.AddProgress(owner, wheel, 24)
+    blend.AddProgress(owner, wheel, required * 0.24)
     check(math.abs(liquid.Transparency - 0.8) < 1e-9, "quarter blend transparency")
-    blend.AddProgress(owner, wheel, 25)
+    blend.AddProgress(owner, wheel, required * 0.25)
+    check(liquid.Size.X == 1.5 and liquid.Size.Y == 2 and liquid.Size.Z == 3, "half fill preserves diameter")
+    check(liquid.CFrame.Position.Y == 4.25, "inverted cylinder keeps its bottom fixed")
     check(math.abs(liquid.Transparency - 0.6) < 1e-9, "midpoint transparency")
-    blend.AddProgress(owner, wheel, 25)
+    blend.AddProgress(owner, wheel, required * 0.25)
     check(math.abs(liquid.Transparency - 0.4) < 1e-9, "three-quarter transparency")
-    blend.AddProgress(owner, wheel, 25)
+    blend.AddProgress(owner, wheel, required * 0.25)
     check(
         not puff1.Enabled and not puff2.Enabled and puff1.Clears > 0 and puff2.Clears > 0,
         "completion immediately clears cloud"
@@ -426,11 +434,25 @@ return function(t)
         liquid.Transparency == 0.2 and liquid.Color == blend.GetSnapshot(owner).Result.Color,
         "finished liquid matches result and authored visibility"
     )
-    check(liquid.Size == originalSize and liquid.CFrame == originalFrame, "liquid geometry is never modified")
+    check(liquid.Size == originalSize and liquid.CFrame == originalFrame, "full liquid matches authored geometry")
     owner.Backpack = new("Backpack")
     owner.Backpack.Parent = owner
     check(blend.Dispense(owner, input), "existing dispense succeeds")
-    check(liquid.Transparency == 1 and liquid.Color == authoredColor, "DISPENSED hides liquid and restores color")
+    local drain = animations[#animations]
+    check(
+        drain.Object == liquid and drain.Played and not drain.Cancelled and liquid.Transparency == 0.2,
+        "pour survives deferred reset"
+    )
+    check(
+        drain.Goal.Size.X < 0.01 and math.abs(drain.Goal.CFrame.Position.Y - drain.Goal.Size.X / 2 - 3.5) < 1e-6,
+        "pour drains to fixed bottom"
+    )
+    liquid.Size, liquid.CFrame = drain.Goal.Size, drain.Goal.CFrame
+    drain.Completed:Fire()
+    check(
+        liquid.Transparency == 1 and liquid.Color == authoredColor and liquid.Size == originalSize,
+        "pour restores hidden liquid"
+    )
     blend.Reset(owner)
     accept("Ice")
     check(#folder:GetChildren() == 1, "new batch has fresh visual state")
