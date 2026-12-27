@@ -17,6 +17,11 @@ for _, beat in comic do
 end
 local LAND_AT = DROP_AT + 4.5
 
+local TURN_AT = LAND_AT + 0.32
+local PAN_AT = TURN_AT + 1.65
+local REVEAL_AT = PAN_AT + 0.85
+local ZOOM_AT = REVEAL_AT + 1.95
+
 local Intro = {
     StartAttribute = "PreTutorialIntroStart",
     OriginAttribute = "PreTutorialIntroOrigin",
@@ -28,7 +33,15 @@ local Intro = {
     Comic = comic,
     DropAt = DROP_AT,
     LandAt = LAND_AT,
-    FinishAt = LAND_AT + 3.6,
+    TurnAt = TURN_AT,
+    PanAt = PAN_AT,
+    RevealAt = REVEAL_AT,
+    PunchlineAt = REVEAL_AT + 0.18,
+    ZoomAt = ZOOM_AT,
+    FinishAt = ZOOM_AT + 1.05,
+    WindSoundId = "rbxasset://sounds/action_falling.ogg",
+    RevealSoundId = "rbxasset://sounds/electronicpingshort.wav",
+    GameplayJingleId = "rbxassetid://75711603362192",
     GraphemesPerSecond = 29,
     FallCaption = "Guess I'll be working my way back up...",
     LandingCaption = "And I'm making smoothies??",

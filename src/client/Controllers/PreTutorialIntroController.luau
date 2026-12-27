@@ -8,6 +8,33 @@ local Intro = require(game:GetService("ReplicatedStorage").Shared.Constants.PreT
 
 local Controller = {}
 local RENDER_STEP = "PreTutorialIntro"
+local function ease(t: number): number
+    local u = math.clamp(t, 0, 1)
+    return u * u * (3 - 2 * u)
+end
+
+-- Anchoring can leave Animate playing its fall loop until physics resumes.
+local function holdIdle(character: Model): AnimationTrack?
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+    if not humanoid or not animator then
+        return nil
+    end
+    local animate = character:FindFirstChild("Animate")
+    local idle = animate and animate:FindFirstChild("idle")
+    local animation = idle and idle:FindFirstChildOfClass("Animation")
+    if not animation then
+        animation = Instance.new("Animation")
+        animation.AnimationId = if humanoid.RigType == Enum.HumanoidRigType.R6
+            then "rbxassetid://180435571"
+            else "rbxassetid://507766666"
+    end
+    local track = animator:LoadAnimation(animation)
+    track.Priority = Enum.AnimationPriority.Action
+    track.Looped = true
+    track:Play(0.1)
+    return track
+end
 
 local function buildComic(layer: ScreenGui)
     local page = Instance.new("ImageLabel")
@@ -123,11 +150,25 @@ end
 function Controller.Init()
     local player = Players.LocalPlayer
     local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
+    local function cue(name: string, id: string, volume: number): Sound
+        local sound = Instance.new("Sound")
+        sound.Name, sound.SoundId, sound.Volume = name, id, volume
+        sound.Parent = SoundService
+        return sound
+    end
+    local wind = cue("IntroWind", Intro.WindSoundId, 0)
+    wind.Looped = true
+    local chime = cue("BlenderReveal", Intro.RevealSoundId, 0.4)
+    chime.PlaybackSpeed = 1.25
+    local jingle = if Intro.GameplayJingleId ~= "" then cue("SmoothieStart", Intro.GameplayJingleId, 0.5) else nil
     local impact = Instance.new("Sound")
     impact.Name, impact.SoundId, impact.Volume = "IntroLandingThud", Intro.LandingSoundId, 0.48
     impact.Parent = SoundService
     task.spawn(function()
-        local assets: { Instance | string } = { impact }
+        local assets: { Instance | string } = { impact, wind, chime }
+        if jingle then
+            table.insert(assets, jingle)
+        end
         for _, beat in Intro.Comic do
             table.insert(assets, beat.Image)
         end
@@ -162,27 +203,51 @@ function Controller.Init()
         end
 
         local layer, renderComic, caption, streaks = buildOverlay(playerGui)
-        local showingLandingCaption = false
+        local landed, revealed, windStarted = false, false, false
         local previousCameraType = camera.CameraType
         local pivotOffset = root.CFrame:ToObjectSpace(character:GetPivot())
-        local airborneOffset = landing:VectorToWorldSpace(Vector3.new(12, 8, 20))
-        local landedOffset = landing:VectorToWorldSpace(Vector3.new(0, 6, 13))
+        local airborneOffset = Vector3.new(0, 8, 20)
+        local touchdownOffset = Vector3.new(0, 3, 17)
+        local revealOffset = Vector3.new(-10, -1.25, 19)
+        local gameplayOffset = Vector3.new(0, 4, 11)
+        local idleTrack: AnimationTrack? = nil
         camera.CameraType = Enum.CameraType.Scriptable
 
         local function render(elapsed: number)
             local progress = Intro.DropProgress(elapsed)
-            local at = Intro.RootFrame(origin, landing, elapsed)
+            -- Face the market through touchdown, then turn back toward the plot.
+            local groundedTime = elapsed - Intro.LandAt
+            local turn = ease((elapsed - Intro.TurnAt) / (Intro.PanAt - Intro.TurnAt))
+            local zoom = ease((elapsed - Intro.ZoomAt) / (Intro.FinishAt - Intro.ZoomAt))
+            local yaw = math.pi * (1 - turn)
+            local facing = landing * CFrame.Angles(0, yaw, 0)
+            local at = Intro.RootFrame(origin, facing, elapsed)
             -- Animate the anchored avatar and its camera in one render frame.
             character:PivotTo(at * pivotOffset)
-            local settle = progress * progress * (3 - 2 * progress)
-            local aim = at.Position + Vector3.new(0, 1, 0)
-            local eye = at.Position + airborneOffset:Lerp(landedOffset, settle)
+            local low = ease((elapsed - Intro.PanAt) / (Intro.RevealAt - Intro.PanAt))
+            local offset = airborneOffset:Lerp(touchdownOffset, ease(progress))
+            offset = offset:Lerp(revealOffset, low):Lerp(gameplayOffset, zoom)
+            local reveal = low * (1 - zoom)
+            local aim = at.Position + facing:VectorToWorldSpace(Vector3.new(-5 * reveal, 1 + 2 * reveal, -6 * reveal))
+            local eye = at.Position + facing:VectorToWorldSpace(offset)
             camera.CFrame = CFrame.lookAt(eye, aim)
+            if groundedTime >= 0 and groundedTime < 0.22 then
+                local shake = math.sin(groundedTime * 85) * (1 - groundedTime / 0.22) ^ 2
+                camera.CFrame *= CFrame.new(0, 0.24 * shake, 0)
+            end
             camera.Focus = CFrame.new(aim)
             renderComic(elapsed)
-            caption.Visible = elapsed >= Intro.DropAt
+            caption.Visible = (elapsed >= Intro.DropAt and elapsed < Intro.LandAt) or elapsed >= Intro.PunchlineAt
 
             local falling = progress > 0 and progress < 1
+            if falling then
+                wind.Volume = 0.06 + 0.52 * progress ^ 2
+                wind.PlaybackSpeed = 0.8 + 0.5 * progress
+                if not windStarted then
+                    windStarted = true
+                    wind:Play()
+                end
+            end
             local speed = math.sin(progress * math.pi) ^ 0.55
             for _, streak in streaks do
                 local frame = streak.Frame
@@ -200,19 +265,35 @@ function Controller.Init()
                 end
             end
 
-            if elapsed >= Intro.LandAt and not showingLandingCaption then
-                showingLandingCaption = true
+            if elapsed >= Intro.LandAt and not landed then
+                landed = true
+                wind:Stop()
+                local ok, track = pcall(holdIdle, character)
+                if ok then
+                    idleTrack = track
+                end
                 landingDust(character, landing.Position)
                 impact:Play()
+            end
+            if elapsed >= Intro.RevealAt and not revealed then
+                revealed = true
+                chime:Play()
                 caption.Text = Intro.LandingCaption
                 caption.TextColor3 = Color3.fromRGB(255, 218, 131)
             end
-            local captionStart = if showingLandingCaption then Intro.LandAt else Intro.DropAt
+            local captionStart = if revealed then Intro.PunchlineAt else Intro.DropAt
             caption.MaxVisibleGraphemes = math.max(0, math.floor((elapsed - captionStart) * Intro.GraphemesPerSecond))
         end
 
         stop = function()
             RunService:UnbindFromRenderStep(RENDER_STEP)
+            if idleTrack then
+                idleTrack:Stop(0.12)
+                idleTrack:Destroy()
+                idleTrack = nil
+            end
+            wind:Stop()
+            chime:Stop()
             impact:Stop()
             layer:Destroy()
             if camera.CameraType == Enum.CameraType.Scriptable then
@@ -231,6 +312,13 @@ function Controller.Init()
                 or character:GetAttribute(Intro.StartAttribute) == nil
                 or elapsed >= Intro.FinishAt
             then
+                if elapsed >= Intro.FinishAt and jingle and player.Character == character
+                    and workspace.CurrentCamera == camera and player:GetAttribute("MusicEnabled") ~= false
+                then
+                    local volume = player:GetAttribute("MusicVolume")
+                    jingle.Volume = if type(volume) == "number" then volume * 0.7 else 0.49
+                    jingle:Play()
+                end
                 if stop then
                     stop()
                 end
