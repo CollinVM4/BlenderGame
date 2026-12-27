@@ -77,11 +77,18 @@ return function(t)
     local liquid = child("Part", "Liquid", child("Model", "Liquid", blender))
     local authoredColor = t.Env.Color3.new(0.1, 0.2, 0.3)
     liquid.Transparency, liquid.Color, liquid.Size = 0.2, authoredColor, t.Env.Vector3.new(3, 2, 3)
+    liquid.Anchored = true
+    liquid.CFrame = frame(0, 5, 0)
+    liquid.CFrame.RightVector = t.Env.Vector3.new(0, -1, 0)
+    liquid.CFrame.UpVector = t.Env.Vector3.new(1, 0, 0)
     local originalSize, originalFrame = liquid.Size, liquid.CFrame
     local puffAttachment1 = child("Attachment", "PuffAttachment1", origin)
     local puffAttachment2 = child("Attachment", "PuffAttachment2", origin)
     local puff1 = child("ParticleEmitter", "Puff1", puffAttachment1)
     local puff2 = child("ParticleEmitter", "Puff2", puffAttachment2)
+    local spark = child("ParticleEmitter", "Sparkle", origin)
+    local glitter = child("Sparkles", "Sparkles", origin)
+    spark.Enabled, glitter.Enabled = true, true
     local input, wheel = new("Part"), new("Part")
     local records, animations = {}, {}
     local cleaning
@@ -114,8 +121,9 @@ return function(t)
     }
     services.Players = { PlayerRemoving = t.Signal() }
     services.TweenService = {
-        Create = function(_, object, _, goal)
-            local tween = { Object = object, Goal = goal }
+        Create = function(_, object, info, goal)
+            local tween = { Object = object, Duration = info.Time, Goal = goal, Completed = t.Signal() }
+            tween.Completed.Once = tween.Completed.Connect
             function tween:Play()
                 self.Played = true
             end
@@ -167,11 +175,11 @@ return function(t)
         },
         Instance = { new = new },
         TweenInfo = {
-            new = function()
-                return {}
+            new = function(seconds)
+                return { Time = seconds }
             end,
         },
-        Enum = { EasingStyle = { Quad = 1 }, EasingDirection = { In = 1 } },
+        Enum = { EasingStyle = { Quad = 1, Linear = 2 }, EasingDirection = { In = 1 } },
         typeof = function(value)
             return if type(value) == "table" and value.R then "Color3" else typeof(value)
         end,
@@ -256,29 +264,29 @@ return function(t)
         },
         PlayerDataService = { IncrementStat = function() end, RecordDiscovery = function() end },
     }
-    if t.PlayerHeadOnly then
+    do
         -- Presentation boundary only; real session transactions are covered by player-head integration.
         local authority = deps.TycoonService
         authority.GetSessionId = function()
-            return "head-vfx-session"
+            return "vfx-session"
         end
         authority.GetSessionOwner = function()
             return currentOwner
         end
         authority.GetMembers = function()
-            return { owner }
+            return { currentOwner }
         end
         authority.GetRequestContext = function()
             return {}
         end
         authority.ValidateActor = function(player)
-            return player == owner
+            return player == currentOwner
         end
         authority.IsMember = function(player, object)
-            return player == owner and object == input
+            return player == currentOwner and (object == input or object == wheel)
         end
         authority.BeginTransaction = function()
-            return "head-vfx-session"
+            return "vfx-session"
         end
         authority.EndTransaction = function() end
     end
@@ -399,38 +407,53 @@ return function(t)
         end
     end
     check(#arrivals > 0, "valid batch has a live arrival effect before start")
-    check(blend.AddProgress(owner, wheel, 1), "valid three-ingredient batch starts")
+    local required = load("Economy").RequiredProgress
+    check(blend.AddProgress(owner, wheel, required * 0.01), "valid three-ingredient batch starts")
     local stopped = true
     for _, animation in arrivals do
         stopped = stopped and animation.Cancelled and animation.Object.Destroyed
     end
     check(#folder:GetChildren() == 0 and stopped, "start clears copies and cancels arrival")
-    check(puff1.Enabled and puff2.Enabled, "puff emitters beneath BlendVisualOrigin activate")
-    check(
-        liquid.Color.R == canonical.R and liquid.Transparency < 1 and liquid.Transparency > 0.8,
-        "start reveals faint canonical liquid"
-    )
-    check(math.abs(liquid.Transparency - 0.992) < 1e-9, "first positive progress uses hidden-to-authored interpolation")
-    blend.AddProgress(owner, wheel, 24)
-    check(math.abs(liquid.Transparency - 0.8) < 1e-9, "quarter blend transparency")
-    blend.AddProgress(owner, wheel, 25)
-    check(math.abs(liquid.Transparency - 0.6) < 1e-9, "midpoint transparency")
-    blend.AddProgress(owner, wheel, 25)
-    check(math.abs(liquid.Transparency - 0.4) < 1e-9, "three-quarter transparency")
-    blend.AddProgress(owner, wheel, 25)
+    check(not spark.Enabled and not glitter.Enabled, "blender sparkles stay off")
+    check(not puff1.Enabled and not puff2.Enabled, "puffs remain off during blending")
+    check(liquid.Color.R == canonical.R and liquid.Transparency == 0.1, "first progress reveals solid canonical liquid")
+    blend.AddProgress(owner, wheel, required * 0.24)
+    check(liquid.Transparency == 0.1, "quarter blend transparency")
+    blend.AddProgress(owner, wheel, required * 0.25)
+    check(liquid.Size.X == 1.5 and liquid.Size.Y == 2 and liquid.Size.Z == 3, "half fill preserves diameter")
+    check(liquid.CFrame.Position.Y == 4.25, "inverted cylinder keeps its bottom fixed")
+    check(liquid.Transparency == 0.1, "midpoint transparency")
+    blend.AddProgress(owner, wheel, required * 0.25)
+    check(liquid.Transparency == 0.1, "three-quarter transparency")
+    blend.AddProgress(owner, wheel, required * 0.25)
     check(
         not puff1.Enabled and not puff2.Enabled and puff1.Clears > 0 and puff2.Clears > 0,
         "completion immediately clears cloud"
     )
     check(
-        liquid.Transparency == 0.2 and liquid.Color == blend.GetSnapshot(owner).Result.Color,
-        "finished liquid matches result and authored visibility"
+        liquid.Transparency == 0.1 and liquid.Color == blend.GetSnapshot(owner).Result.Color,
+        "finished liquid matches result and constant opacity"
     )
-    check(liquid.Size == originalSize and liquid.CFrame == originalFrame, "liquid geometry is never modified")
+    check(liquid.Size == originalSize and liquid.CFrame == originalFrame, "full liquid matches authored geometry")
     owner.Backpack = new("Backpack")
     owner.Backpack.Parent = owner
     check(blend.Dispense(owner, input), "existing dispense succeeds")
-    check(liquid.Transparency == 1 and liquid.Color == authoredColor, "DISPENSED hides liquid and restores color")
+    local drain = animations[#animations]
+    check(drain.Duration == 1.2 and drain.Goal.Transparency == nil, "slow pour keeps opacity constant")
+    check(
+        drain.Object == liquid and drain.Played and not drain.Cancelled and liquid.Transparency == 0.1,
+        "pour survives deferred reset"
+    )
+    check(
+        drain.Goal.Size.X < 0.01 and math.abs(drain.Goal.CFrame.Position.Y - drain.Goal.Size.X / 2 - 3.5) < 1e-6,
+        "pour drains to fixed bottom"
+    )
+    liquid.Size, liquid.CFrame = drain.Goal.Size, drain.Goal.CFrame
+    drain.Completed:Fire()
+    check(
+        liquid.Transparency == 1 and liquid.Color == authoredColor and liquid.Size == originalSize,
+        "pour restores hidden liquid"
+    )
     blend.Reset(owner)
     accept("Ice")
     check(#folder:GetChildren() == 1, "new batch has fresh visual state")
@@ -439,18 +462,18 @@ return function(t)
     check(blend.AddProgress(owner, wheel, 20), "pause fixture starts a valid batch")
     local pausedTransparency = liquid.Transparency
     check(
-        not blend.AddProgress(owner, wheel, 0) and liquid.Transparency == pausedTransparency and puff1.Enabled,
+        not blend.AddProgress(owner, wheel, 0) and liquid.Transparency == pausedTransparency and not puff1.Enabled,
         "stopped progress holds presentation without independently advancing or resetting"
     )
     advance(0.2)
-    check(puff1.Enabled, "particle grace prevents flicker between progress updates")
+    check(not puff1.Enabled, "puffs remain disabled during pauses")
     advance(0.16)
     check(
         not puff1.Enabled and not puff2.Enabled and liquid.Transparency == pausedTransparency,
-        "paused particles stop after grace while liquid holds progress"
+        "particles stay off while liquid holds progress"
     )
     blend.AddProgress(owner, wheel, 1)
-    check(puff1.Enabled and puff2.Enabled, "particles resume on next authoritative progress increase")
+    check(not puff1.Enabled and not puff2.Enabled, "particles stay off on resume")
     blend.Reset(owner)
     check(
         liquid.Transparency == 1 and not puff1.Enabled and not puff2.Enabled and #folder:GetChildren() == 0,
@@ -473,6 +496,8 @@ return function(t)
     check(#folder:GetChildren() == 0, "detach disconnects ingestion listener")
 
     -- Missing optional liquid regression; four puff emitters under the live origin path.
+    spark:Destroy()
+    glitter:Destroy()
     puffAttachment1:Destroy()
     puffAttachment2:Destroy()
     liquid.Parent:Destroy()
@@ -509,7 +534,7 @@ return function(t)
     )
     blend.AddProgress(visitor, wheel, 1)
     for _, emitter in liveEmitters do
-        check(emitter.Enabled, "origin emitter activates without liquid")
+        check(not emitter.Enabled, "origin emitter stays off without liquid")
     end
     local logCount = #logs
     blend.AddProgress(visitor, wheel, 1)
