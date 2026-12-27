@@ -71,7 +71,7 @@ function Presentation.Bind(button: BasePart?, attachment: Attachment?, visual: M
         gui.Name = "LockBaseDisplay"
         gui.Adornee = attachment
         -- Preserve this existing overlay/occlusion policy; nearby gameplay feedback must stay readable.
-        BillboardStyle.ApplyBillboard(gui, { WidthStuds = 7.68, HeightStuds = 2.88, MaxDistance = 35 })
+        BillboardStyle.ApplyBillboard(gui, { WidthStuds = 7.68, HeightStuds = 2.88, MaxDistance = 65 })
         gui.AlwaysOnTop = true
         gui.StudsOffset = Vector3.zero
         gui.StudsOffsetWorldSpace = Vector3.zero
@@ -157,17 +157,18 @@ function Presentation.Bind(button: BasePart?, attachment: Attachment?, visual: M
         end
     end
     function api.Press()
-        if not button or typeof(buttonOrigin) ~= "CFrame" then
+        local plate, origin = button, buttonOrigin
+        if not plate or typeof(origin) ~= "CFrame" then
             return
         end
         if pressTween then
             pressTween:Cancel()
         end
         local running = TweenService:Create(
-            button,
+            plate,
             TweenInfo.new(Config.ButtonPressDuration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
             {
-                CFrame = buttonOrigin + Vector3.new(0, -Config.ButtonPressDepth, 0),
+                CFrame = origin + Vector3.new(0, -Config.ButtonPressDepth, 0),
             }
         )
         pressTween = running
@@ -175,9 +176,9 @@ function Presentation.Bind(button: BasePart?, attachment: Attachment?, visual: M
             running.Completed:Wait()
             if not closed and pressTween == running then
                 local release = TweenService:Create(
-                    button,
+                    plate,
                     TweenInfo.new(Config.ButtonReleaseDuration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-                    { CFrame = buttonOrigin }
+                    { CFrame = origin }
                 )
                 pressTween = release
                 release:Play()

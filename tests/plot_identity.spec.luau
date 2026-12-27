@@ -109,7 +109,7 @@ tick()
 check(not findText("Claim an available PLOT!"), "unassigned player has no startup claim instruction")
 for _, object in playerGui:GetDescendants() do
     if object.Name == "ClaimZoneLabel" or object.Name == "TeammateZoneLabel" then
-        check(object.MaxDistance == 60, "pad labels use explicit landmark culling")
+        check(object.MaxDistance == 120 and object.AlwaysOnTop, "pad labels stay readable with camera zoom")
     end
 end
 check(findText("CLAIM PLOT") and findText("CLAIM PLOT").ClassName == "TextLabel", "claim pad label has no click action")
@@ -120,6 +120,18 @@ check(
     pendingFallback and pendingFallback.Parent.Image == "" and thumbnails == 1,
     "a pending thumbnail has a legible fallback and does not refetch immediately"
 )
+local root = viewer.Character:FindFirstChild("HumanoidRootPart")
+local function checkPads(distance, visible)
+    root.Position = vec(distance, 0, 0)
+    tick()
+    check((findText("CLAIM PLOT") ~= nil) == visible, "claim visibility at " .. distance)
+    check((findText("JOIN STAND") ~= nil) == visible, "join visibility at " .. distance)
+end
+checkPads(70, true)
+checkPads(71, false)
+checkPads(65, false)
+checkPads(64, true)
+checkPads(0, true)
 ownerThumbnailReady = true
 now += 10
 tick()

@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 local TextStyle = require(ReplicatedStorage.Shared.Constants.DialogueTextStyle)
 local Controller = {}
 local player = Players.LocalPlayer
+local PAD_SHOW_DISTANCE = 64
+local PAD_HIDE_DISTANCE = 70
 local PORTRAIT_BILLBOARD_WIDTH = 16.5
 local PORTRAIT_BILLBOARD_HEIGHT = 8.2
 local PORTRAIT_SIZE = 5.75
@@ -136,6 +138,9 @@ function Controller.Init()
         status.TextSize = 17
         local live: { [Instance]: boolean } = {}
         local liveLabels: { [Instance]: boolean } = {}
+        local character = player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local playerPosition = if root and root:IsA("BasePart") then root.Position else nil
         for _, plot in CollectionService:GetTagged("PlayerPlot") do
             Profile.Count("plots", 1)
             local identity = plot:FindFirstChild("PlotIdentity")
@@ -149,23 +154,34 @@ function Controller.Init()
                             local created = Instance.new("BillboardGui")
                             created.Name = role .. "ZoneLabel"
                             -- Preserve this existing overlay/occlusion policy; nearby gameplay feedback must stay readable.
-                            BillboardStyle.ApplyBillboard(
-                                created,
-                                { WidthStuds = 5.76, HeightStuds = 1.08, MaxDistance = 60, ResetOnSpawn = true }
-                            )
+                            BillboardStyle.ApplyBillboard(created, {
+                                WidthStuds = 9.6,
+                                HeightStuds = 2,
+                                MaxDistance = 120,
+                                AlwaysOnTop = true,
+                                ResetOnSpawn = true,
+                            })
                             created.Active = false
+                            created.Enabled = false
                             created.Adornee, created.Parent = labelOrigin, gui
                             label(
                                 created,
                                 if role == "Claim" then "CLAIM PLOT" else "JOIN STAND",
-                                UDim2.fromScale(1, 28 / 32),
+                                UDim2.fromScale(1, 1),
                                 UDim2.fromScale(0, 0)
                             )
                             padLabels[labelOrigin] = created
                             display = created
                         end
                         local occupancy = plot:GetAttribute("PlotOccupancy") or 0
-                        display.Enabled = if role == "Claim" then occupancy == 0 else occupancy == 1
+                        local eligible = if role == "Claim" then occupancy == 0 else occupancy == 1
+                        local position = if labelOrigin:IsA("Attachment")
+                            then labelOrigin.WorldPosition
+                            else labelOrigin.Position
+                        local limit = if display.Enabled then PAD_HIDE_DISTANCE else PAD_SHOW_DISTANCE
+                        display.Enabled = eligible
+                            and playerPosition ~= nil
+                            and (playerPosition - position).Magnitude <= limit
                     end
                 end
             end

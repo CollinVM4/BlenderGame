@@ -22,7 +22,10 @@ check(
     "display has no extra world or camera offset"
 )
 check(
-    gui.MaxDistance >= 65 and label.TextSize == 24 and label:FindFirstChild("DialogueOutline").Thickness == 2.5,
+    gui.MaxDistance >= 65
+        and label.TextSize == 24
+        and label.TextScaled
+        and label:FindFirstChild("DialogueOutline"):GetAttribute("WorldThicknessStuds") == 0.05,
     "compact Fredoka lettering retains outline and third-person camera allowance"
 )
 check(
