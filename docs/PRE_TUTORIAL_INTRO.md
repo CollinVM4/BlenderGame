@@ -2,7 +2,7 @@
 
 Three full-screen scenes (hamburger, cash, noob) play one at a time. Six timed frames run for 5.9 seconds after the preload lead. The 4.5-second fall types “Guess I'll be working my way back up...”. Wind cuts at impact with a thud, dust and a short shake. After 0.32 seconds the camera orbits for 1.65 seconds, then pans left for 0.85 seconds. The wide shot holds for 1.95 seconds. A chime marks the reveal and “And I'm making smoothies??” starts typing 0.18 seconds later. The final 1.05-second push ends at control release.
 
-For the optional gameplay jingle, upload SmoothieStart.wav to Roblox, grant the experience access and set `GameplayJingleId` in `src/shared/Constants/PreTutorialIntro.luau` to the resulting `rbxassetid://` URI. An empty value skips the jingle.
+The SmoothieStart jingle (`rbxassetid://75711603362192`) plays when the zoom ends if music is enabled. The experience needs access to the audio. Clear `GameplayJingleId` in `src/shared/Constants/PreTutorialIntro.luau` to disable it.
 
 ## Swapping the comic art
 
