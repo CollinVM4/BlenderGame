@@ -284,3 +284,46 @@ spawn.ApplyCharacter(resetting, nextCharacter, ready)
 flush()
 setup(coroutine.resume(interrupted), "interrupted intro returns")
 check(scenes == 2 and handoffs == 3, "reset only hands off the current character")
+
+spawn.Init({ TycoonService = authority })
+local host = instance("Player")
+host.Name = "Host"
+host.UserId, host.Parent = 12345, services.Players
+local stand = plot("Host", 100, 1000)
+plot("Near", 101, 1005)
+plot("Next", 102, 1010)
+setup(authority.ClaimPlot(host, stand, { ClaimRevision = 0 }), "host claims")
+services.Players.GetPlayerByUserId = function(_, id)
+    return if id == host.UserId then host else nil
+end
+local function visit(follow, friends)
+    local p = instance("Player")
+    p.UserId, p.Parent = #allInstances, services.Players
+    p.FollowUserId = if follow then host.UserId else 0
+    p.GetJoinData = function()
+        return { LaunchData = "stand:12345" }
+    end
+    p.IsFriendsWithAsync = function(_, id)
+        return friends and id == host.UserId
+    end
+    spawn.ApplyCharacter(p, (replacement(p)))
+    flush()
+    return p
+end
+local stranger = visit(false, false)
+check(not authority.GetPlot(stranger), "launch data alone cannot join even an open team")
+spawn.RemovePlayer(stranger)
+setup(authority.SetJoinMode(host, "Closed", authority.GetRequestContext(host)), "host closes team")
+local follower = visit(true, true)
+check(
+    not authority.GetPlot(follower) and follower.Character.Position.X == 1005,
+    "closed team routes follower to nearest free spawn"
+)
+setup(authority.SetJoinMode(host, "FriendsOnly", authority.GetRequestContext(host)), "host allows friends")
+local invited = visit(false, true)
+check(
+    authority.GetPlot(invited) == stand and invited.Character.Position.X == 1004,
+    "invited friend joins and uses teammate offset"
+)
+local overflow = visit(true, true)
+check(not authority.GetPlot(overflow) and overflow.Character.Position.X == 1010, "full team skips reserved neighbor")

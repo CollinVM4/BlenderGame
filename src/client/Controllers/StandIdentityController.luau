@@ -24,6 +24,8 @@ type Sequence = {
     Closing: boolean,
     Saving: boolean,
     FocusUsed: boolean,
+    FromClaim: boolean,
+    Saved: boolean,
 }
 type OwnerName = {
     Plot: Instance,
@@ -65,6 +67,39 @@ local function restore(sequence: Sequence)
         else sequence.CameraType
 end
 
+local function ownsPlot(plot: Instance, sessionId: string): boolean
+    return player:GetAttribute("PlotSessionId") == sessionId
+        and plot:GetAttribute("PlotSessionId") == sessionId
+        and plot:GetAttribute("OwnerUserId") == player.UserId
+end
+
+local function inviteAfterClaim(sequence: Sequence, token: number)
+    local plot = sequence.Plot
+    local function eligible()
+        return token == version
+            and not suspended
+            and player.Character == sequence.Character
+            and player.Parent == Players
+            and ownsPlot(plot, sequence.Context.PlotSessionId)
+            and not plot:GetAttribute("TeammateUserId")
+            and plot:GetAttribute("JoinMode") ~= "Closed"
+    end
+    if not sequence.FromClaim or not sequence.Saved or not eligible() then
+        return
+    end
+    local social = game:GetService("SocialService")
+    local ok, allowed = pcall(function()
+        return social:CanSendGameInviteAsync(player)
+    end)
+    if ok and allowed and eligible() then
+        local options = Instance.new("ExperienceInviteOptions")
+        options.LaunchData = "stand:" .. tostring(player.UserId)
+        pcall(function()
+            social:PromptGameInvite(player, options)
+        end)
+    end
+end
+
 function Controller.Close(immediate: boolean?)
     version += 1
     local token = version
@@ -99,13 +134,8 @@ function Controller.Close(immediate: boolean?)
         end
         current = nil
         restore(sequence)
+        inviteAfterClaim(sequence, token)
     end)
-end
-
-local function ownsPlot(plot: Instance, sessionId: string): boolean
-    return player:GetAttribute("PlotSessionId") == sessionId
-        and plot:GetAttribute("PlotSessionId") == sessionId
-        and plot:GetAttribute("OwnerUserId") == player.UserId
 end
 
 local function setLocalSign(plot: Instance, text: string)
@@ -158,7 +188,7 @@ local function valid(sequence: Sequence): boolean
         and sequence.Plot:GetAttribute("PlotMembershipRevision") == sequence.Context.MembershipRevision
 end
 
-function Controller.OpenNameEditor(plot: Instance)
+function Controller.OpenNameEditor(plot: Instance, fromClaim: boolean?)
     if suspended then
         return
     end
@@ -183,6 +213,8 @@ function Controller.OpenNameEditor(plot: Instance)
     local sequence: Sequence = {
         Plot = plot,
         Marker = marker,
+        FromClaim = fromClaim == true,
+        Saved = false,
         Camera = camera,
         Character = character,
         Context = {
@@ -224,7 +256,9 @@ function Controller.OpenNameEditor(plot: Instance)
         local saved = ownerName
         local publicName = tostring(plot:GetAttribute("StandName") or "")
         ui.Box.PlaceholderText = publicName
-        ui.Box.Text = if saved and saved.Plot == plot and saved.SessionId == sequence.Context.PlotSessionId
+        ui.Box.Text = if saved
+                and saved.Plot == plot
+                and saved.SessionId == sequence.Context.PlotSessionId
             then saved.Text
             else Config.Normalize(publicName) or ""
         ui.Status.Text, ui.Save.Text = "you can rename at anytime in settings.", "SAVE"
@@ -287,6 +321,7 @@ function Controller.Init()
             sequence.Saving = false
             ui.Save.Text = "SAVE"
             if ok and success then
+                sequence.Saved = true
                 if type(message) == "string" then
                     ui.Box.Text = message
                 end
@@ -360,7 +395,7 @@ function Controller.Init()
                     and plot:GetAttribute("PlotMembershipRevision") == revision
                 then
                     Profile.Mark("stand.attributesReady", { Session = id })
-                    Controller.OpenNameEditor(plot)
+                    Controller.OpenNameEditor(plot, true)
                     return
                 end
                 RunService.Heartbeat:Wait()
