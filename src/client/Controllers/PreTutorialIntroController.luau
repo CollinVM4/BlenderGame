@@ -8,9 +8,9 @@ local Intro = require(game:GetService("ReplicatedStorage").Shared.Constants.PreT
 
 local Controller = {}
 local RENDER_STEP = "PreTutorialIntro"
-local LANDING_TURN_SECONDS = 1.8
-
-local ZOOM_SECONDS = 1.35
+local LANDING_TURN_SECONDS = 1.65
+local SIDE_PAN_SECONDS = 0.65
+local ZOOM_SECONDS = 1.05
 
 local function ease(t: number): number
     local u = math.clamp(t, 0, 1)
@@ -214,7 +214,7 @@ function Controller.Init()
             local at = Intro.RootFrame(origin, facing, elapsed)
             -- Animate the anchored avatar and its camera in one render frame.
             character:PivotTo(at * pivotOffset)
-            local low = ease(groundedTime / 0.65)
+            local low = ease((groundedTime - LANDING_TURN_SECONDS) / SIDE_PAN_SECONDS)
             local offset = airborneOffset:Lerp(touchdownOffset, ease(progress))
             offset = offset:Lerp(revealOffset, low):Lerp(gameplayOffset, zoom)
             local reveal = low * (1 - zoom)
