@@ -1,4 +1,5 @@
 --!strict
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Intro = require(game:GetService("ReplicatedStorage").Shared.Constants.PreTutorialIntro)
 
@@ -15,6 +16,36 @@ local function skyOrigin(landing: CFrame, plot: Instance?): Vector3
         end
     end
     return landing.Position + Vector3.new(0, Intro.FallbackHeight, 0)
+end
+
+-- Spawn markers can include clearance for physics. An anchored rig never settles
+-- through that gap, so use its standing root height for the whole intro.
+local function floorLanding(marker: CFrame, humanoid: Humanoid, root: BasePart): CFrame
+    local excluded: { Instance } = {}
+    for _, player in Players:GetPlayers() do
+        local character = player.Character
+        if character then
+            table.insert(excluded, character)
+        end
+    end
+    local ray = RaycastParams.new()
+    ray.FilterDescendantsInstances = excluded
+    ray.RespectCanCollide = true
+    ray.CollisionGroup = root.CollisionGroup
+    local floor = workspace:Raycast(marker.Position, Vector3.new(0, -16, 0), ray)
+    if not floor then
+        return marker
+    end
+
+    local height = root.Size.Y * 0.5 + humanoid.HipHeight
+    if humanoid.RigType == Enum.HumanoidRigType.R6 then
+        local leg = root.Parent and root.Parent:FindFirstChild("Left Leg")
+        if not leg or not leg:IsA("BasePart") then
+            return marker
+        end
+        height += leg.Size.Y
+    end
+    return marker + Vector3.new(0, floor.Position.Y + height - marker.Position.Y, 0)
 end
 
 -- This runs inside the existing first-character placement task. Its return releases the tutorial.
@@ -34,6 +65,7 @@ function Service.Play(
         return
     end
 
+    landing = floorLanding(landing, humanoid, root)
     local origin = skyOrigin(landing, plot)
     local start = workspace:GetServerTimeNow() + Intro.LeadSeconds
     local pivotOffset = root.CFrame:ToObjectSpace(character:GetPivot())
