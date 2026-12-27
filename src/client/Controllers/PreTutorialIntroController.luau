@@ -8,6 +8,7 @@ local Intro = require(game:GetService("ReplicatedStorage").Shared.Constants.PreT
 
 local Controller = {}
 local RENDER_STEP = "PreTutorialIntro"
+local LANDING_TURN_SECONDS = 1.8
 
 local function buildComic(layer: ScreenGui)
     local page = Instance.new("ImageLabel")
@@ -165,18 +166,22 @@ function Controller.Init()
         local showingLandingCaption = false
         local previousCameraType = camera.CameraType
         local pivotOffset = root.CFrame:ToObjectSpace(character:GetPivot())
-        local airborneOffset = landing:VectorToWorldSpace(Vector3.new(12, 8, 20))
-        local landedOffset = landing:VectorToWorldSpace(Vector3.new(0, 6, 13))
+        local airborneOffset = Vector3.new(0, 8, 20)
+        local landedOffset = Vector3.new(0, 6, 13)
         camera.CameraType = Enum.CameraType.Scriptable
 
         local function render(elapsed: number)
             local progress = Intro.DropProgress(elapsed)
-            local at = Intro.RootFrame(origin, landing, elapsed)
+            -- Face the market through touchdown, then turn back toward the plot.
+            local turn = math.clamp((elapsed - Intro.LandAt) / LANDING_TURN_SECONDS, 0, 1)
+            local yaw = math.pi * (1 - turn * turn * (3 - 2 * turn))
+            local facing = landing * CFrame.Angles(0, yaw, 0)
+            local at = Intro.RootFrame(origin, facing, elapsed)
             -- Animate the anchored avatar and its camera in one render frame.
             character:PivotTo(at * pivotOffset)
             local settle = progress * progress * (3 - 2 * progress)
             local aim = at.Position + Vector3.new(0, 1, 0)
-            local eye = at.Position + airborneOffset:Lerp(landedOffset, settle)
+            local eye = at.Position + facing:VectorToWorldSpace(airborneOffset:Lerp(landedOffset, settle))
             camera.CFrame = CFrame.lookAt(eye, aim)
             camera.Focus = CFrame.new(aim)
             renderComic(elapsed)
