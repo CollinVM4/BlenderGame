@@ -10,6 +10,36 @@ local Controller = {}
 local RENDER_STEP = "PreTutorialIntro"
 local LANDING_TURN_SECONDS = 1.8
 
+local ZOOM_SECONDS = 1.35
+
+local function ease(t: number): number
+    local u = math.clamp(t, 0, 1)
+    return u * u * (3 - 2 * u)
+end
+
+-- Anchoring can leave Animate playing its fall loop until physics resumes.
+local function holdIdle(character: Model): AnimationTrack?
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+    if not humanoid or not animator then
+        return nil
+    end
+    local animate = character:FindFirstChild("Animate")
+    local idle = animate and animate:FindFirstChild("idle")
+    local animation = idle and idle:FindFirstChildOfClass("Animation")
+    if not animation then
+        animation = Instance.new("Animation")
+        animation.AnimationId = if humanoid.RigType == Enum.HumanoidRigType.R6
+            then "rbxassetid://180435571"
+            else "rbxassetid://507766666"
+    end
+    local track = animator:LoadAnimation(animation)
+    track.Priority = Enum.AnimationPriority.Action
+    track.Looped = true
+    track:Play(0.1)
+    return track
+end
+
 local function buildComic(layer: ScreenGui)
     local page = Instance.new("ImageLabel")
     page.Name, page.Size = "OpeningComic", UDim2.fromScale(1, 1)
@@ -167,21 +197,29 @@ function Controller.Init()
         local previousCameraType = camera.CameraType
         local pivotOffset = root.CFrame:ToObjectSpace(character:GetPivot())
         local airborneOffset = Vector3.new(0, 8, 20)
-        local landedOffset = Vector3.new(0, 6, 13)
+        local touchdownOffset = Vector3.new(0, 3, 17)
+        local revealOffset = Vector3.new(-4, -1.25, 17)
+        local gameplayOffset = Vector3.new(0, 4, 11)
+        local idleTrack: AnimationTrack? = nil
         camera.CameraType = Enum.CameraType.Scriptable
 
         local function render(elapsed: number)
             local progress = Intro.DropProgress(elapsed)
             -- Face the market through touchdown, then turn back toward the plot.
-            local turn = math.clamp((elapsed - Intro.LandAt) / LANDING_TURN_SECONDS, 0, 1)
-            local yaw = math.pi * (1 - turn * turn * (3 - 2 * turn))
+            local groundedTime = elapsed - Intro.LandAt
+            local turn = ease(groundedTime / LANDING_TURN_SECONDS)
+            local zoom = ease((elapsed - (Intro.FinishAt - ZOOM_SECONDS)) / ZOOM_SECONDS)
+            local yaw = math.pi * (1 - turn)
             local facing = landing * CFrame.Angles(0, yaw, 0)
             local at = Intro.RootFrame(origin, facing, elapsed)
             -- Animate the anchored avatar and its camera in one render frame.
             character:PivotTo(at * pivotOffset)
-            local settle = progress * progress * (3 - 2 * progress)
-            local aim = at.Position + Vector3.new(0, 1, 0)
-            local eye = at.Position + facing:VectorToWorldSpace(airborneOffset:Lerp(landedOffset, settle))
+            local low = ease(groundedTime / 0.65)
+            local offset = airborneOffset:Lerp(touchdownOffset, ease(progress))
+            offset = offset:Lerp(revealOffset, low):Lerp(gameplayOffset, zoom)
+            local reveal = low * (1 - zoom)
+            local aim = at.Position + facing:VectorToWorldSpace(Vector3.new(-4 * reveal, 1 + 2 * reveal, 0))
+            local eye = at.Position + facing:VectorToWorldSpace(offset)
             camera.CFrame = CFrame.lookAt(eye, aim)
             camera.Focus = CFrame.new(aim)
             renderComic(elapsed)
@@ -207,6 +245,10 @@ function Controller.Init()
 
             if elapsed >= Intro.LandAt and not showingLandingCaption then
                 showingLandingCaption = true
+                local ok, track = pcall(holdIdle, character)
+                if ok then
+                    idleTrack = track
+                end
                 landingDust(character, landing.Position)
                 impact:Play()
                 caption.Text = Intro.LandingCaption
@@ -218,6 +260,11 @@ function Controller.Init()
 
         stop = function()
             RunService:UnbindFromRenderStep(RENDER_STEP)
+            if idleTrack then
+                idleTrack:Stop(0.12)
+                idleTrack:Destroy()
+                idleTrack = nil
+            end
             impact:Stop()
             layer:Destroy()
             if camera.CameraType == Enum.CameraType.Scriptable then
