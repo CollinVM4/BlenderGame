@@ -52,8 +52,17 @@ function Service.Play(
         character:SetAttribute(Intro.OriginAttribute, origin)
         character:SetAttribute(Intro.LandingAttribute, landing)
         character:SetAttribute(Intro.StartAttribute, start)
-        -- Hold the authoritative avatar at the origin while the owning client renders
-        -- the descent. Send one final placement before handing control back.
+        while active() and workspace:GetServerTimeNow() < start + Intro.LandAt do
+            RunService.Heartbeat:Wait()
+        end
+        if not active() then
+            return
+        end
+
+        -- Ground the avatar on impact, but keep movement locked through the camera push.
+        character:PivotTo(landing * pivotOffset)
+        root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+        humanoid:ChangeState(Enum.HumanoidStateType.Landed)
         while active() and workspace:GetServerTimeNow() < start + Intro.FinishAt do
             RunService.Heartbeat:Wait()
         end
