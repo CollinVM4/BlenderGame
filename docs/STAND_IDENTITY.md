@@ -75,9 +75,9 @@ and a 36px input field. SAVE and SKIP sit side by side with slim 28px visual fac
 inside 40px tap/controller targets. SAVE uses a muted green accent; SKIP and X
 are quieter. Both dismissal controls use the same callback. Camera, rename,
 filtering, membership and claim authority are unchanged by this polish pass.
-The hidden-pad regression and near-only label range are covered in the separate
+The hidden-pad regression and pad label range are covered in the separate
 presentation suites. Studio rendering, mobile/controller usability and the
-22-stud range still need visual acceptance; no live Studio session was available.
+pad readability at 64 studs still need visual acceptance; no live Studio session was available.
 
 Future Settings hooks are explicitly marked in `OpenNameEditor` and server
 `SetTeammateAccess(player, mode, context)`. Anyone maps to the existing Open policy;
@@ -126,7 +126,9 @@ Plot
    transparency of 0, so the teammate pad can appear after claim. Set a part's
    optional `ActiveTransparency` attribute (0?1) to specify its visible appearance;
    use 1 for intentionally invisible helpers. Label origins may be BaseParts or
-   Attachments. CLAIM PLOT/JOIN STAND labels have a 22-stud MaxDistance.
+   Attachments. CLAIM PLOT and JOIN STAND appear within 64 studs of their own
+   label origin and stay visible through 70 studs on retreat. The 120-stud
+   camera limit leaves room for zoom. Walk-in zones are unchanged.
 3. Add direct-child `SignCamera`: Anchored=true, Transparency=1, CanCollide=false,
    CanTouch=false, CanQuery=false. Author its CFrame to face the storefront, with
    a clear camera path from the claim pad. Code never moves this marker.
