@@ -23,9 +23,11 @@ local IngredientOffsets = {
 }
 -- Keep authored values across tag removal/re-entry; detached liquid is hidden.
 -- Weak keys release the cache when a plot's liquid is destroyed and collected.
-type LiquidDefaults = { Color: Color3, Transparency: number, Size: Vector3, CFrame: CFrame }
+type LiquidDefaults = { Color: Color3, Size: Vector3, CFrame: CFrame }
 local liquidDefaults = setmetatable({} :: { [BasePart]: LiquidDefaults }, { __mode = "k" })
-local PourDuration = 0.6
+local PourDuration = 1.2
+local LiquidTransparency = 0.1
+local BlendParticlesEnabled = false
 
 -- A Roblox cylinder stands on local X, which can point either up or down.
 local function level(full: LiquidDefaults, progress: number): (Vector3, CFrame)
@@ -135,7 +137,6 @@ function BlendVFX.Init(services: any)
         diagnostic("BlendVisualOrigin found=" .. tostring(origin ~= nil))
         local liquid: BasePart? = nil
         local originalColor = Color3.new(1, 1, 1)
-        local finishedTransparency = 0
         local drain: Tween? = nil
         local function hideLiquid()
             local previous = drain
@@ -183,14 +184,12 @@ function BlendVFX.Init(services: any)
                 if not liquidDefaults[liquid] then
                     liquidDefaults[liquid] = {
                         Color = liquid.Color,
-                        Transparency = liquid.Transparency,
                         Size = liquid.Size,
                         CFrame = liquid.CFrame,
                     }
                 end
                 local defaults = liquidDefaults[liquid]
                 originalColor = defaults.Color
-                finishedTransparency = defaults.Transparency
             end
         end
         discoverLiquid()
@@ -209,7 +208,16 @@ function BlendVFX.Init(services: any)
             local candidates = root:GetDescendants()
             table.insert(candidates, root)
             for _, candidate in candidates do
-                if candidate:IsA("ParticleEmitter") and isPuffEmitter(candidate) and not seen[candidate] then
+                if not BlendParticlesEnabled and candidate:IsA("Sparkles") then
+                    candidate.Enabled = false
+                elseif
+                    candidate:IsA("ParticleEmitter")
+                    and not seen[candidate]
+                    and (
+                        isPuffEmitter(candidate)
+                        or (not BlendParticlesEnabled and string.find(string.lower(candidate.Name), "spark", 1, true))
+                    )
+                then
                     seen[candidate] = true
                     table.insert(emitters, candidate)
                 end
@@ -407,7 +415,7 @@ function BlendVFX.Init(services: any)
             clearIngredients()
             if complete then
                 stopActivity()
-            elseif batch.Progress > lastProgress then
+            elseif BlendParticlesEnabled and batch.Progress > lastProgress then
                 lastIncreaseAt = os.clock()
                 if not cloudActive then
                     diagnostic("blend active progress=" .. tostring(batch.Progress))
@@ -427,10 +435,7 @@ function BlendVFX.Init(services: any)
                 if liquid.Anchored and math.abs(liquid.CFrame.RightVector.Y) > 0.99 then
                     liquid.Size, liquid.CFrame = level(liquidDefaults[liquid], progress)
                 end
-                -- Preserve the authored endpoint; zero progress is fully hidden.
-                liquid.Transparency = if progress == 1
-                    then finishedTransparency
-                    else 1 + (finishedTransparency - 1) * progress
+                liquid.Transparency = LiquidTransparency
             end
         end
         local function disconnectOwner()
