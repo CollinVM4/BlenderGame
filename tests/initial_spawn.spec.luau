@@ -2,6 +2,26 @@ local spawn = loadModule("InitialSpawnService")
 local authority = sessionTestAuthority
 spawn.Init({ TycoonService = authority })
 authority.Init({ MemberChanged = spawn.ClearReservation })
+local decor = instance("SpawnLocation")
+local carrier = instance("Model")
+carrier.Name = "Model"
+decor.Name, decor.Parent, decor.Enabled = "SpawnLocation", carrier, true
+local decal = instance("Decal")
+decal.Parent = decor
+spawn.DisableDecorativeSpawn(decor)
+check(decor.Enabled, "ordinary spawn with a decal remains enabled")
+local light = instance("PointLight")
+light.Parent = decor
+spawn.DisableDecorativeSpawn(light)
+check(not decor.Enabled and decal.Parent == decor and light.Parent == decor, "late light disables only spawning")
+decor.Enabled = true
+spawn.DisableDecorativeSpawn(decor)
+check(not decor.Enabled, "existing black hole decoration is excluded at startup")
+
+carrier.Name, decor.Enabled = "Lobby", true
+spawn.DisableDecorativeSpawn(decor)
+check(decor.Enabled, "lit lobby spawn outside the decoration hierarchy stays enabled")
+
 local timers = {}
 env.task.delay = function(_, fn)
     table.insert(timers, fn)
@@ -62,7 +82,7 @@ a.Character = instance("Model")
 a.Character.WaitForChild = a.Character.FindFirstChild
 spawn.ApplyCharacter(a, a.Character)
 flush()
-check(a.Character.Position.X == 0, "unclaimed respawn retains the default spawn")
+check(a.Character.Position.X == 0, "incomplete character stays put")
 spawn.ClearReservation(f)
 local marker = second:FindFirstChild("PlotIdentity"):FindFirstChild("PlayerSpawnOrigin")
 marker:Destroy()
@@ -146,7 +166,7 @@ check(authority.GetPlot(g) == first, "respawn preserves team membership")
 local unclaimed = respawn(a)
 check(
     unclaimed.Position.X == 0 and unclaimed.Position.Y == 0,
-    "unclaimed resets keep default placement despite old arrival hint"
+    "reset respects other reservations when no target is free"
 )
 
 local rotatedMarker = first:FindFirstChild("PlotIdentity"):FindFirstChild("PlayerSpawnOrigin")
@@ -213,7 +233,7 @@ authority.RemovePlayer(g)
 setup(coroutine.resume(pending), "released assignment resumes")
 check(
     pendingCharacter.Position.X == 0 and pendingCharacter.Position.Y == 0,
-    "release during root wait retains default spawn"
+    "release during root wait respects outstanding reservation"
 )
 setup(
     authority.ClaimPlot(g, replacementPlot, { ClaimRevision = replacementPlot:GetAttribute("PlotClaimRevision") or 0 }),
@@ -246,7 +266,8 @@ local scenes, handoffs = 0, 0
 spawn.Init({
     TycoonService = authority,
     PreTutorialIntroService = {
-        Play = function()
+        Play = function(_, _, _, _, landing, target)
+            check(landing.Position.X == 60 and target.Name == "Plot6", "intro uses the selected plot marker")
             scenes += 1
             coroutine.yield()
         end,
@@ -257,7 +278,7 @@ local function ready()
 end
 local function beginArrival()
     local p = instance("Player")
-    p.Parent = workspaceFake
+    p.Name, p.UserId, p.Parent = "Newcomer", #allInstances, workspaceFake
     local character = replacement(p)
     local thread
     local spawnTask = env.task.spawn
@@ -270,6 +291,10 @@ local function beginArrival()
     return p, thread
 end
 
+local overflow = beginArrival()
+check(scenes == 0 and handoffs == 1, "no valid plot skips intro and releases tutorial")
+handoffs = 0
+local sixth = plot("Plot6", 6, 60)
 local newcomer, intro = beginArrival()
 check(scenes == 1 and handoffs == 0, "tutorial waits for the first-arrival scene")
 setup(coroutine.resume(intro), "intro finishes")
@@ -278,10 +303,17 @@ spawn.ApplyCharacter(newcomer, replacement(newcomer), ready)
 flush()
 check(scenes == 1 and handoffs == 2, "respawn hands off immediately without replaying the intro")
 
+spawn.RemovePlayer(newcomer)
 local resetting, interrupted = beginArrival()
+local seventh = plot("Plot7", 7, 70)
+setup(authority.ClaimPlot(overflow, sixth, { ClaimRevision = 0 }), "claim during intro")
 local nextCharacter = replacement(resetting)
 spawn.ApplyCharacter(resetting, nextCharacter, ready)
 flush()
+check(
+    nextCharacter.Position.X == 70 and resetting:FindFirstChild("TutorialSpawnTarget").Value == seventh,
+    "reset after another claim updates both placement and hint"
+)
 setup(coroutine.resume(interrupted), "interrupted intro returns")
 check(scenes == 2 and handoffs == 3, "reset only hands off the current character")
 
@@ -360,6 +392,12 @@ check(authority.GetCash(host) == 20000 and authority.GetCash(invited) == 20000, 
 check(
     authority.GetPlot(invited) == stand and invited.Character.Position.X == 1004,
     "invited friend joins and uses teammate offset"
+)
+spawn.ApplyCharacter(invited, (replacement(invited)))
+flush()
+check(
+    invited.Character.Position.X == 1004 and authority.GetCash(host) == 20000,
+    "invited teammate respawns at the assigned stand without another bonus"
 )
 local overflow = visit(true, true)
 check(not authority.GetPlot(overflow) and overflow.Character.Position.X == 1010, "full team skips reserved neighbor")

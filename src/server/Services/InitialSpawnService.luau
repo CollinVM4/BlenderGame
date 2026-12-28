@@ -5,14 +5,33 @@ local spawnReservationByPlot: { [Instance]: Player } = {}
 local spawnReservationByPlayer: { [Player]: Instance } = {}
 local claimHintPlotByPlayer: { [Player]: Instance } = {}
 local attempted: { [Player]: boolean } = {}
+-- The black hole decal carrier is a real SpawnLocation. Keep its visuals but
+-- exclude it from Roblox's native spawn selection before character routing.
+function Spawn.DisableDecorativeSpawn(item: Instance)
+    local pad = if item:IsA("PointLight") or item:IsA("Decal") then item.Parent else item
+    if
+        pad
+        and pad:IsA("SpawnLocation")
+        and pad.Name == "SpawnLocation"
+        and pad.Parent
+        and pad.Parent:IsA("Model")
+        and pad.Parent.Name == "Model"
+        and pad:FindFirstChildOfClass("PointLight")
+        and pad:FindFirstChildOfClass("Decal")
+    then
+        pad.Enabled = false
+    end
+end
+
 local function spawnMarker(plot: Instance): Attachment?
     local identity = plot:FindFirstChild("PlotIdentity")
     local marker = if identity then identity:FindFirstChild("PlayerSpawnOrigin") else nil
     return if marker and marker:IsA("Attachment") then marker else nil
 end
 
-local function availableTarget(player: Player, near: Vector3?): Instance?
+local function availableTarget(player: Player, near: Vector3?): (Instance?, Attachment?)
     local closest: Instance? = nil
+    local closestMarker: Attachment? = nil
     local best = math.huge
     for _, plot in deps.TycoonService.GetOrderedPlots() do
         local marker = spawnMarker(plot)
@@ -22,15 +41,15 @@ local function availableTarget(player: Player, near: Vector3?): Instance?
             and marker
         then
             if not near then
-                return plot
+                return plot, marker
             end
             local distance = (marker.WorldCFrame.Position - near).Magnitude
             if distance < best then
-                closest, best = plot, distance
+                closest, closestMarker, best = plot, marker, distance
             end
         end
     end
-    return closest
+    return closest, closestMarker
 end
 function Spawn.Init(services: any)
     deps = services
@@ -142,7 +161,7 @@ end
 
 function Spawn.ApplyCharacter(player: Player, character: Model, onPlaced: (() -> ())?)
     local firstArrival = not attempted[player]
-    attempted[player] = true -- Only unclaimed tutorial routing is limited to the first character.
+    attempted[player] = true -- Only the intro and friend routing run on the first character.
     task.spawn(function()
         local root = character:WaitForChild("HumanoidRootPart", 10)
         local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -169,28 +188,32 @@ function Spawn.ApplyCharacter(player: Player, character: Model, onPlaced: (() ->
         if assignedSpawn then
             character:PivotTo(assignedSpawn)
             root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-        elseif not assignedPlot and firstArrival then
-            local landing = root.CFrame
-            local arrivalPlot: Instance? = nil
-            local plot = availableTarget(player, near)
-            local marker = if plot then spawnMarker(plot) else nil
+        elseif not assignedPlot then
+            local plot, marker = availableTarget(player, near)
+            if spawnReservationByPlayer[player] ~= plot then
+                Spawn.ClearReservation(player)
+                if plot then
+                    spawnReservationByPlot[plot], spawnReservationByPlayer[player] = player, plot
+                    task.delay(25, function()
+                        if spawnReservationByPlayer[player] == plot then
+                            Spawn.ClearReservation(player, true)
+                        end
+                    end)
+                end
+            end
             if plot and marker then
-                spawnReservationByPlot[plot], spawnReservationByPlayer[player] = player, plot
                 claimHintPlotByPlayer[player] = plot
-                local target = Instance.new("ObjectValue")
-                target.Name, target.Value, target.Parent = "TutorialSpawnTarget", plot, player
+                local target = player:FindFirstChild("TutorialSpawnTarget") or Instance.new("ObjectValue")
+                if target:IsA("ObjectValue") then
+                    target.Name, target.Value, target.Parent = "TutorialSpawnTarget", plot, player
+                end
                 -- Attachment specifies HRP, whereas PivotTo specifies the model pivot.
-                landing, arrivalPlot = marker.WorldCFrame, plot
+                local landing = marker.WorldCFrame
                 character:PivotTo(landing * root.CFrame:ToObjectSpace(character:GetPivot()))
                 root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-                task.delay(25, function()
-                    if spawnReservationByPlayer[player] == plot then
-                        Spawn.ClearReservation(player, true)
-                    end
-                end)
-            end
-            if deps.PreTutorialIntroService then
-                deps.PreTutorialIntroService.Play(player, character, humanoid, root, landing, arrivalPlot)
+                if firstArrival and deps.PreTutorialIntroService then
+                    deps.PreTutorialIntroService.Play(player, character, humanoid, root, landing, plot)
+                end
             end
         end
         if onPlaced and humanoid.Health > 0 and player.Character == character and player.Parent then

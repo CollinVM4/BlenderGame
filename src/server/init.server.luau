@@ -1,5 +1,11 @@
 --!strict
 local Players = game:GetService("Players")
+local InitialSpawnService = require(script.Services.InitialSpawnService)
+workspace.DescendantAdded:Connect(InitialSpawnService.DisableDecorativeSpawn)
+for _, item in workspace:GetDescendants() do
+    InitialSpawnService.DisableDecorativeSpawn(item)
+end
+
 local RespawnConfig = require(game:GetService("ReplicatedStorage").Shared.Constants.RespawnConfig)
 local StudioServices = require(script.Services.StudioServices)
 StudioServices.BeginBootstrap()
@@ -21,7 +27,7 @@ local services: { [string]: any } = {
     TycoonService = require(script.Services.TycoonService),
     LockBaseService = require(script.Services.LockBaseService),
     StandInviteService = require(script.Services.StandInviteService),
-    InitialSpawnService = require(script.Services.InitialSpawnService),
+    InitialSpawnService = InitialSpawnService,
     PreTutorialIntroService = require(script.Services.PreTutorialIntroService),
     TutorialService = require(script.Services.TutorialService),
     ProtectionService = require(script.Services.ProtectionService),
