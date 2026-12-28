@@ -39,7 +39,15 @@ end
 owner.DisplayName = "Payout Display"
 
 local luckyFactors = {}
+local standInvites = loadModule("StandInviteService")
+standInvites.Init({ TycoonService = sessionTestAuthority })
+local inviteOffers = 0
+shared.Events:FindFirstChild("StandInvite").FireClient = function(_, recipient, target, session)
+    setup(recipient == owner and session == sessionTestAuthority.GetSessionId(owner), "offer reaches selling owner")
+    inviteOffers += 1
+end
 customer.Init({
+    StandInviteService = standInvites,
     LuckyBlockService = {
         GetCashMultiplier = function(player)
             return luckyFactors[player] or 1

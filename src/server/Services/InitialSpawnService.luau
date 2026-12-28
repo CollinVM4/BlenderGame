@@ -97,15 +97,14 @@ end
 
 -- Launch data is only a hint. Verify the relationship and use normal team policy.
 local function routeFriend(player: Player, character: Model, humanoid: Humanoid): Vector3?
-    local ok, id = pcall(function(): number?
-        local follow = player.FollowUserId
-        if follow and follow > 0 then
-            return follow
-        end
-        local data = player:GetJoinData().LaunchData
-        return if data then tonumber(data:match("^stand:(%d+)$")) else nil
+    local ok, data = pcall(function()
+        return player:GetJoinData().LaunchData
     end)
-    if not ok or not id or id == player.UserId then
+    local launchData = if ok and type(data) == "string" then data else ""
+    local follow = player.FollowUserId
+    local sender = launchData:match("^stand:(%d+)$") or launchData:match("^stand:(%d+):[%w%-]+$")
+    local id = if follow and follow > 0 then follow elseif sender then tonumber(sender) else nil
+    if not id or id == player.UserId then
         return nil
     end
     local players = game:GetService("Players")
@@ -134,7 +133,9 @@ local function routeFriend(player: Player, character: Model, humanoid: Humanoid)
     end
     local marker = if plot then spawnMarker(plot) else nil
     if plot and marker and authority.GetOwner(plot) == friend then
-        authority.RequestJoin(player, plot, authority.GetRequestContext(friend))
+        if authority.RequestJoin(player, plot, authority.GetRequestContext(friend)) and deps.StandInviteService then
+            deps.StandInviteService.Joined(friend, player, launchData)
+        end
     end
     return if marker then marker.WorldCFrame.Position else nil
 end

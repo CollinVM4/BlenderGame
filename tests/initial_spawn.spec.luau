@@ -296,12 +296,38 @@ setup(authority.ClaimPlot(host, stand, { ClaimRevision = 0 }), "host claims")
 services.Players.GetPlayerByUserId = function(_, id)
     return if id == host.UserId then host else nil
 end
-local function visit(follow, friends)
+env.os.time = function()
+    return 864000
+end
+local rewards = loadModule("StandInviteService")
+local deps = { TycoonService = authority, StandInviteService = rewards }
+rewards.Init(deps)
+spawn.Init(deps)
+local ticket
+local offers = 0
+shared.Events:FindFirstChild("StandInvite").FireClient = function(_, recipient, target, session, code)
+    setup(recipient == host and target == stand and session == authority.GetSessionId(host), "private offer")
+    offers += 1
+    ticket = code
+end
+local ledger
+services.DataStoreService = {
+    GetDataStore = function()
+        return {
+            UpdateAsync = function(_, key, transform)
+                local result = transform(ledger)
+                ledger = result or ledger
+                return result
+            end,
+        }
+    end,
+}
+local function visit(follow, friends, code, userId)
     local p = instance("Player")
-    p.UserId, p.Parent = #allInstances, services.Players
+    p.UserId, p.Parent = userId or #allInstances, services.Players
     p.FollowUserId = if follow then host.UserId else 0
     p.GetJoinData = function()
-        return { LaunchData = "stand:12345" }
+        return { LaunchData = code or "stand:12345" }
     end
     p.IsFriendsWithAsync = function(_, id)
         return friends and id == host.UserId
@@ -320,10 +346,37 @@ check(
     "closed team routes follower to nearest free spawn"
 )
 setup(authority.SetJoinMode(host, "FriendsOnly", authority.GetRequestContext(host)), "host allows friends")
-local invited = visit(false, true)
+local session = authority.GetSessionId(host)
+rewards.Offer(host, session)
+rewards.Offer(host, session)
+check(offers == 1 and ticket, "only one offer per owner")
+local direct = visit(true, true)
+flush()
+check(authority.GetPlot(direct) == stand and authority.GetCash(host) == 0, "normal joins do not pay")
+authority.RemovePlayer(direct)
+local invited = visit(false, true, ticket)
+flush()
+check(authority.GetCash(host) == 20000 and authority.GetCash(invited) == 20000, "one shared bonus")
 check(
     authority.GetPlot(invited) == stand and invited.Character.Position.X == 1004,
     "invited friend joins and uses teammate offset"
 )
 local overflow = visit(true, true)
 check(not authority.GetPlot(overflow) and overflow.Character.Position.X == 1010, "full team skips reserved neighbor")
+
+authority.RemovePlayer(invited)
+local function redeem(id)
+    local guest = visit(true, true, ticket, id)
+    flush()
+    authority.RemovePlayer(guest)
+    return authority.GetCash(host)
+end
+check(redeem(invited.UserId) == 20000, "rejoining cannot pay twice")
+check(redeem(90101) == 40000 and redeem(90102) == 60000, "distinct friends count")
+check(redeem(90103) == 60000, "daily cap")
+ledger.day -= 1
+check(redeem(90103) == 80000 and redeem(90101) == 80000, "new day resets cap but preserves unique friends")
+services.DataStoreService.GetDataStore = function()
+    error("offline")
+end
+check(redeem(90104) == 80000, "storage failure cannot bypass limits")

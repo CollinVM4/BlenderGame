@@ -1881,6 +1881,9 @@ function CustomerService.Serve(player: Player, expectedModel: Model?, context: a
         end
         deps.TycoonService.CreditTransaction(transaction, payout)
     end
+    if success and not freeloader and payout > 0 and deps.StandInviteService then
+        deps.StandInviteService.Offer(player, transaction)
+    end
     if deps.TasksService then
         -- Task completion accepts every valid rated cup, including C/D.
         -- Order fulfillment and its ordinary payout/reaction stay independent.

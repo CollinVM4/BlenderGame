@@ -48,6 +48,7 @@ do
     table.clear(presentation)
     cup = { Ingredients = table.clone(case.Ingredients), BlendId = "floor-cup" }
     setup(customer.Serve(owner, model), "serve floor case")
+    check(inviteOffers == 1, "first fulfilled sale offers an invite once across repeat sales")
     check(
         data.GetCash(owner) == before + case.Expected,
         "only valid first tutorial deliveries receive the payout floor"

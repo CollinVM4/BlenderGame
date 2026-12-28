@@ -24,8 +24,6 @@ type Sequence = {
     Closing: boolean,
     Saving: boolean,
     FocusUsed: boolean,
-    FromClaim: boolean,
-    Saved: boolean,
 }
 type OwnerName = {
     Plot: Instance,
@@ -73,33 +71,6 @@ local function ownsPlot(plot: Instance, sessionId: string): boolean
         and plot:GetAttribute("OwnerUserId") == player.UserId
 end
 
-local function inviteAfterClaim(sequence: Sequence, token: number)
-    local plot = sequence.Plot
-    local function eligible()
-        return token == version
-            and not suspended
-            and player.Character == sequence.Character
-            and player.Parent == Players
-            and ownsPlot(plot, sequence.Context.PlotSessionId)
-            and not plot:GetAttribute("TeammateUserId")
-            and plot:GetAttribute("JoinMode") ~= "Closed"
-    end
-    if not sequence.FromClaim or not sequence.Saved or not eligible() then
-        return
-    end
-    local social = game:GetService("SocialService")
-    local ok, allowed = pcall(function()
-        return social:CanSendGameInviteAsync(player)
-    end)
-    if ok and allowed and eligible() then
-        local options = Instance.new("ExperienceInviteOptions")
-        options.LaunchData = "stand:" .. tostring(player.UserId)
-        pcall(function()
-            social:PromptGameInvite(player, options)
-        end)
-    end
-end
-
 function Controller.Close(immediate: boolean?)
     version += 1
     local token = version
@@ -134,7 +105,6 @@ function Controller.Close(immediate: boolean?)
         end
         current = nil
         restore(sequence)
-        inviteAfterClaim(sequence, token)
     end)
 end
 
@@ -188,7 +158,7 @@ local function valid(sequence: Sequence): boolean
         and sequence.Plot:GetAttribute("PlotMembershipRevision") == sequence.Context.MembershipRevision
 end
 
-function Controller.OpenNameEditor(plot: Instance, fromClaim: boolean?)
+function Controller.OpenNameEditor(plot: Instance)
     if suspended then
         return
     end
@@ -213,8 +183,6 @@ function Controller.OpenNameEditor(plot: Instance, fromClaim: boolean?)
     local sequence: Sequence = {
         Plot = plot,
         Marker = marker,
-        FromClaim = fromClaim == true,
-        Saved = false,
         Camera = camera,
         Character = character,
         Context = {
@@ -321,7 +289,6 @@ function Controller.Init()
             sequence.Saving = false
             ui.Save.Text = "SAVE"
             if ok and success then
-                sequence.Saved = true
                 if type(message) == "string" then
                     ui.Box.Text = message
                 end
@@ -395,7 +362,7 @@ function Controller.Init()
                     and plot:GetAttribute("PlotMembershipRevision") == revision
                 then
                     Profile.Mark("stand.attributesReady", { Session = id })
-                    Controller.OpenNameEditor(plot, true)
+                    Controller.OpenNameEditor(plot)
                     return
                 end
                 RunService.Heartbeat:Wait()

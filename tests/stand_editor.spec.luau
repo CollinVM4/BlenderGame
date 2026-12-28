@@ -484,10 +484,8 @@ services.SocialService = {
     CanSendGameInviteAsync = function(_, sender)
         return sender == owner
     end,
-    PromptGameInvite = function(_, sender, options)
-        if sender == owner and options.LaunchData == "stand:7" and camera.CameraType == "Custom" then
-            invites += 1
-        end
+    PromptGameInvite = function()
+        invites += 1
     end,
 }
 for _, platform in { "mobile", "console" } do
@@ -509,7 +507,7 @@ for _, platform in { "mobile", "console" } do
     coroutine.resume(waiting)
     check(not gui.Enabled and box.Text == "Safe Name", platform .. " displays authoritative response")
     tweens[#tweens]:Finish()
-    check(invites == 1, "only the claim save invites after camera restoration")
+    check(invites == 0, "saving a stand never opens native invites")
     open()
 end
 controller.Close(true)
