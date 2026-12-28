@@ -80,6 +80,64 @@ local function buildComic(layer: ScreenGui)
     end
 end
 
+local MIST_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
+local EXIT_SECONDS = 1.4
+local CAPTION_DELAY = 0.85
+
+-- Start below the avatar looking back into the vortex. Match both position
+-- and velocity of the normal chase shot as the arc finishes.
+local function exitShot(offset: Vector3, seconds: number): (Vector3, number)
+    local arc = ease(seconds / EXIT_SECONDS)
+    local pull = ease(seconds / 0.95)
+    local relative = offset - Vector3.yAxis
+    local radius = 7 + (relative.Magnitude - 7) * pull
+    local pitch = math.rad(-63) * (1 - arc) + math.atan2(relative.Y, relative.Z) * arc
+    local yaw = math.rad(-38) * (1 - arc)
+    local horizontal = radius * math.cos(pitch)
+    local eye = Vector3.new(horizontal * math.sin(yaw), 1 + radius * math.sin(pitch), horizontal * math.cos(yaw))
+    return eye, math.rad(9) * (1 - arc)
+end
+
+local function buildMist(layer: ScreenGui)
+    local veil = Instance.new("Frame")
+    veil.Name = "Vortex"
+    veil.Size = UDim2.fromScale(1, 1)
+    veil.BackgroundColor3 = Color3.fromRGB(5, 2, 12)
+    veil.BorderSizePixel = 0
+    veil.ZIndex = 3
+    veil.Parent = layer
+
+    local clouds: { ImageLabel } = {}
+    for i = 1, 6 do
+        local cloud = Instance.new("ImageLabel")
+        cloud.BackgroundTransparency = 1
+        cloud.AnchorPoint = Vector2.new(0.5, 0.5)
+        cloud.Size = UDim2.fromScale(1.15, 1.15)
+        cloud.Image = MIST_TEXTURE
+        cloud.ImageColor3 = if i % 2 == 0 then Color3.fromRGB(80, 32, 126) else Color3.fromRGB(27, 14, 51)
+        cloud.ZIndex = 4
+        cloud.Parent = veil
+        table.insert(clouds, cloud)
+    end
+
+    return function(seconds: number)
+        veil.Visible = seconds > -0.22 and seconds < 1
+        if not veil.Visible then
+            return
+        end
+        local cover = ease((seconds + 0.22) / 0.22)
+        veil.BackgroundTransparency = 1 - cover * (1 - ease(seconds / 0.62))
+        local burst = ease(seconds)
+        for i, cloud in clouds do
+            local angle = i * math.pi / 3 + 1.2 * burst
+            local radius = 0.18 + (0.56 + 0.04 * i) * burst
+            cloud.Position = UDim2.fromScale(0.5 + radius * math.cos(angle), 0.5 + radius * math.sin(angle))
+            cloud.Rotation = 60 * i + 85 * burst
+            cloud.ImageTransparency = 1 - 0.72 * cover * (1 - burst)
+        end
+    end
+end
+
 local function buildOverlay(playerGui: PlayerGui)
     local layer = Instance.new("ScreenGui")
     layer.Name, layer.DisplayOrder, layer.ResetOnSpawn = "PreTutorialIntro", 75, false
@@ -87,6 +145,7 @@ local function buildOverlay(playerGui: PlayerGui)
     layer.ClipToDeviceSafeArea = false
 
     local renderComic = buildComic(layer)
+    local renderMist = buildMist(layer)
     local streaks = {}
     local random = Random.new(741)
     for index = 1, 18 do
@@ -120,7 +179,7 @@ local function buildOverlay(playerGui: PlayerGui)
     stroke.Parent = caption
 
     layer.Parent = playerGui
-    return layer, renderComic, caption, streaks
+    return layer, renderComic, renderMist, caption, streaks
 end
 
 local function landingDust(character: Model, landing: Vector3)
@@ -165,7 +224,7 @@ function Controller.Init()
     impact.Name, impact.SoundId, impact.Volume = "IntroLandingThud", Intro.LandingSoundId, 0.48
     impact.Parent = SoundService
     task.spawn(function()
-        local assets: { Instance | string } = { impact, wind, chime }
+        local assets: { Instance | string } = { impact, wind, chime, MIST_TEXTURE }
         if jingle then
             table.insert(assets, jingle)
         end
@@ -202,7 +261,7 @@ function Controller.Init()
             return
         end
 
-        local layer, renderComic, caption, streaks = buildOverlay(playerGui)
+        local layer, renderComic, renderMist, caption, streaks = buildOverlay(playerGui)
         local landed, revealed, windStarted = false, false, false
         local previousCameraType = camera.CameraType
         local pivotOffset = root.CFrame:ToObjectSpace(character:GetPivot())
@@ -227,17 +286,23 @@ function Controller.Init()
             local low = ease((elapsed - Intro.PanAt) / (Intro.RevealAt - Intro.PanAt))
             local offset = airborneOffset:Lerp(touchdownOffset, ease(progress))
             offset = offset:Lerp(revealOffset, low):Lerp(gameplayOffset, zoom)
+            local seconds = elapsed - Intro.DropAt
+            local bank = 0
+            if seconds < EXIT_SECONDS then
+                offset, bank = exitShot(offset, seconds)
+            end
             local reveal = low * (1 - zoom)
             local aim = at.Position + facing:VectorToWorldSpace(Vector3.new(-5 * reveal, 1 + 2 * reveal, -6 * reveal))
             local eye = at.Position + facing:VectorToWorldSpace(offset)
-            camera.CFrame = CFrame.lookAt(eye, aim)
+            camera.CFrame = CFrame.lookAt(eye, aim) * CFrame.Angles(0, 0, bank)
             if groundedTime >= 0 and groundedTime < 0.22 then
                 local shake = math.sin(groundedTime * 85) * (1 - groundedTime / 0.22) ^ 2
                 camera.CFrame *= CFrame.new(0, 0.24 * shake, 0)
             end
             camera.Focus = CFrame.new(aim)
             renderComic(elapsed)
-            caption.Visible = (elapsed >= Intro.DropAt and elapsed < Intro.LandAt) or elapsed >= Intro.PunchlineAt
+            renderMist(seconds)
+            caption.Visible = (seconds >= CAPTION_DELAY and elapsed < Intro.LandAt) or elapsed >= Intro.PunchlineAt
 
             local falling = progress > 0 and progress < 1
             if falling then
@@ -281,7 +346,7 @@ function Controller.Init()
                 caption.Text = Intro.LandingCaption
                 caption.TextColor3 = Color3.fromRGB(255, 218, 131)
             end
-            local captionStart = if revealed then Intro.PunchlineAt else Intro.DropAt
+            local captionStart = if revealed then Intro.PunchlineAt else Intro.DropAt + CAPTION_DELAY
             caption.MaxVisibleGraphemes = math.max(0, math.floor((elapsed - captionStart) * Intro.GraphemesPerSecond))
         end
 
