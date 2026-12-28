@@ -5,6 +5,7 @@ end)
 -- Mobile input and inventory UI subscribe before unrelated controllers can yield.
 for _, controller in
     {
+        script.Controllers.StandInviteController,
         script.Controllers.SprintController,
         script.Controllers.CarryInputController,
         script.Controllers.HotbarController,
@@ -53,9 +54,6 @@ require(script.Controllers.TutorialHintController).Init()
 require(script.Controllers.TutorialAlertController).Init()
 -- Subscribe to committed claims before other controller initialization can yield.
 require(script.Controllers.StandIdentityController).Init()
-task.spawn(function()
-    require(script.Controllers.StandInviteController).Init()
-end)
 require(script.Controllers.GameplayAudioController).Init()
 require(script.Controllers.SmoothiePickupPromptController).Init()
 require(script.Controllers.InteractionPromptController).Init()

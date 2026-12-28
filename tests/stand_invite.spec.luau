@@ -24,10 +24,15 @@ local event = { OnClientEvent = signal() }
 shared.Events.WaitForChild = function()
     return event
 end
-local prompts = 0
+local prompts, checks = 0, 0
+local permission = "denied"
 services.SocialService = {
     CanSendGameInviteAsync = function()
-        return true
+        checks += 1
+        if permission == "error" then
+            error("service unavailable")
+        end
+        return permission == "allowed"
     end,
     PromptGameInvite = function(_, target, options)
         if target == player and options.LaunchData == "ticket" then
@@ -56,7 +61,13 @@ local function click(copy)
     end
     error("missing button " .. copy)
 end
-check(open() and prompts == 0, "offer does not open native picker")
+check(open() and checks == 0, "card appears before Roblox permission is checked")
+click("Invite a Friend")
+check(checks == 1 and prompts == 0 and gui:FindFirstChild("StandInvite"), "denial keeps a dismissible card")
+permission = "error"
+click("Invite a Friend")
+check(checks == 2 and prompts == 0 and gui:FindFirstChild("StandInvite"), "service failure can be retried")
+permission = "allowed"
 click("Maybe Later")
 event.OnClientEvent:Fire(plot, "session", "ticket")
 check(not gui:FindFirstChild("StandInvite") and prompts == 0, "decline sticks")

@@ -8,11 +8,22 @@ local player = Players.LocalPlayer
 local Controller = {}
 local offered = false
 
+local function trace(message: string)
+    if game:GetService("RunService"):IsStudio() then
+        print("[StandInvite] " .. message)
+    end
+end
+
 local function show(plot: Instance, session: string, data: string)
-    if offered or not plot then
+    if not plot then
+        trace("Missing plot on receipt")
+        return
+    end
+    if offered then
         return
     end
     offered = true
+    trace("Offer received")
     local character = player.Character
     local function eligible(): boolean
         return player.Character == character
@@ -27,15 +38,9 @@ local function show(plot: Instance, session: string, data: string)
 
     task.wait(3) -- Let the first sale and cash animation finish.
     if not eligible() then
+        trace("Character, stand ownership or join eligibility changed before display")
         return
     end
-    local ok, allowed = pcall(function()
-        return Social:CanSendGameInviteAsync(player)
-    end)
-    if not ok or not allowed or not eligible() then
-        return
-    end
-
     local gui = Instance.new("ScreenGui")
     gui.Name = "StandInvite"
     gui.DisplayOrder = 16
@@ -63,9 +68,10 @@ local function show(plot: Instance, session: string, data: string)
         label.TextScaled = true
         Instance.new("UITextSizeConstraint", label).MaxTextSize = size
         label.Parent = card
+        return label
     end
     line("Better with a friend!", 6, 26, Style.White)
-    line("When a new friend joins, earn", 38, 17, Style.White)
+    local message = line("When a new friend joins, earn", 38, 17, Style.White)
     line("$20,000 for your stand", 60, 22, Style.Gold)
 
     local function button(copy: string, x: number, color: Color3): TextButton
@@ -107,26 +113,51 @@ local function show(plot: Instance, session: string, data: string)
     table.insert(connections, player:GetAttributeChangedSignal("PlotSessionId"):Connect(refresh))
     table.insert(connections, player.CharacterRemoving:Connect(dismiss))
     later.Activated:Connect(dismiss)
+    -- Invite eligibility can yield or fail. It gates only the native picker.
+    local checking = false
     invite.Activated:Connect(function()
+        if checking or not gui.Parent then
+            return
+        end
+        if not eligible() then
+            dismiss()
+            return
+        end
+        checking = true
+        message.Text = "Checking invite availability…"
+        local ok, allowed = pcall(function()
+            return Social:CanSendGameInviteAsync(player)
+        end)
         if not gui.Parent or not eligible() then
             dismiss()
             return
         end
-        dismiss()
-        local options = Instance.new("ExperienceInviteOptions")
-        options.LaunchData = data
-        pcall(function()
-            Social:PromptGameInvite(player, options)
-        end)
-        options:Destroy()
+        if ok and allowed then
+            local options = Instance.new("ExperienceInviteOptions")
+            options.LaunchData = data
+            local opened = pcall(function()
+                Social:PromptGameInvite(player, options)
+            end)
+            options:Destroy()
+            if opened then
+                dismiss()
+                return
+            end
+        end
+        checking = false
+        if gui.Parent then
+            message.Text = "Invites unavailable right now."
+        end
     end)
     gui.Parent = player:FindFirstChildOfClass("PlayerGui")
+    trace(if gui.Parent then "Card displayed" else "Missing PlayerGui")
     task.delay(12, dismiss)
 end
 
 function Controller.Init()
     local event = Shared.Events:WaitForChild("StandInvite") :: RemoteEvent
     event.OnClientEvent:Connect(show)
+    trace("Listening for first sale")
 end
 
 return Controller
