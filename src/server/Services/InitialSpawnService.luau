@@ -23,20 +23,33 @@ function Spawn.DisableDecorativeSpawn(item: Instance)
     end
 end
 
-local function availableTarget(player: Player): (Instance?, Attachment?)
+local function spawnMarker(plot: Instance): Attachment?
+    local identity = plot:FindFirstChild("PlotIdentity")
+    local marker = if identity then identity:FindFirstChild("PlayerSpawnOrigin") else nil
+    return if marker and marker:IsA("Attachment") then marker else nil
+end
+
+local function availableTarget(player: Player, near: Vector3?): (Instance?, Attachment?)
+    local closest: Instance? = nil
+    local closestMarker: Attachment? = nil
+    local best = math.huge
     for _, plot in deps.TycoonService.GetOrderedPlots() do
-        local identity = plot:FindFirstChild("PlotIdentity")
-        local marker = if identity then identity:FindFirstChild("PlayerSpawnOrigin") else nil
+        local marker = spawnMarker(plot)
         if
             deps.TycoonService.IsPlotAvailable(plot)
             and (not spawnReservationByPlot[plot] or spawnReservationByPlot[plot] == player)
             and marker
-            and marker:IsA("Attachment")
         then
-            return plot, marker
+            if not near then
+                return plot, marker
+            end
+            local distance = (marker.WorldCFrame.Position - near).Magnitude
+            if distance < best then
+                closest, closestMarker, best = plot, marker, distance
+            end
         end
     end
-    return nil, nil
+    return closest, closestMarker
 end
 function Spawn.Init(services: any)
     deps = services
@@ -57,7 +70,7 @@ function Spawn.Init(services: any)
             then
                 -- Retarget help only when the intended plot becomes unavailable.
                 -- No teleport, ownership, renewed timeout or additional spawn reservation.
-                local nextTarget = availableTarget(player)
+                local nextTarget = availableTarget(player, nil)
                 local value = player:FindFirstChild("TutorialSpawnTarget")
                 if value and value:IsA("ObjectValue") then
                     value.Value = nextTarget
@@ -90,9 +103,8 @@ function Spawn.GetAssignedSpawn(player: Player): (CFrame?, Instance?)
     if not plot or not plot:IsDescendantOf(workspace) then
         return nil, nil
     end
-    local identity = plot:FindFirstChild("PlotIdentity")
-    local origin = if identity then identity:FindFirstChild("PlayerSpawnOrigin") else nil
-    if not origin or not origin:IsA("Attachment") then
+    local origin = spawnMarker(plot)
+    if not origin then
         return nil, plot
     end
     local at = origin.WorldCFrame * CFrame.new(0, 3, 0)
@@ -102,9 +114,54 @@ function Spawn.GetAssignedSpawn(player: Player): (CFrame?, Instance?)
     return at, plot
 end
 
+-- Launch data is only a hint. Verify the relationship and use normal team policy.
+local function routeFriend(player: Player, character: Model, humanoid: Humanoid): Vector3?
+    local ok, data = pcall(function()
+        return player:GetJoinData().LaunchData
+    end)
+    local launchData = if ok and type(data) == "string" then data else ""
+    local follow = player.FollowUserId
+    local sender = launchData:match("^stand:(%d+)$") or launchData:match("^stand:(%d+):[%w%-]+$")
+    local id = if follow and follow > 0 then follow elseif sender then tonumber(sender) else nil
+    if not id or id == player.UserId then
+        return nil
+    end
+    local players = game:GetService("Players")
+    local friend = players:GetPlayerByUserId(id)
+    if not friend then
+        return nil
+    end
+    local verified, connected = pcall(function()
+        return player:IsFriendsWithAsync(friend.UserId)
+    end)
+    local authority = deps.TycoonService
+    if
+        not verified
+        or not connected
+        or friend.Parent ~= players
+        or player.Parent ~= players
+        or player.Character ~= character
+        or humanoid.Health <= 0
+        or authority.GetPlot(player)
+    then
+        return nil
+    end
+    local plot = authority.GetPlot(friend)
+    if not plot then
+        plot = spawnReservationByPlayer[friend]
+    end
+    local marker = if plot then spawnMarker(plot) else nil
+    if plot and marker and authority.GetOwner(plot) == friend then
+        if authority.RequestJoin(player, plot, authority.GetRequestContext(friend)) and deps.StandInviteService then
+            deps.StandInviteService.Joined(friend, player, launchData)
+        end
+    end
+    return if marker then marker.WorldCFrame.Position else nil
+end
+
 function Spawn.ApplyCharacter(player: Player, character: Model, onPlaced: (() -> ())?)
     local firstArrival = not attempted[player]
-    attempted[player] = true -- Only the intro is limited to the first character.
+    attempted[player] = true -- Only the intro and friend routing run on the first character.
     task.spawn(function()
         local root = character:WaitForChild("HumanoidRootPart", 10)
         local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -118,14 +175,21 @@ function Spawn.ApplyCharacter(player: Player, character: Model, onPlaced: (() ->
         then
             return
         end
-        -- Resolve after the root wait so a release, team change or reassignment cannot
+        local near: Vector3? = nil
+        if firstArrival and not deps.TycoonService.GetPlot(player) then
+            near = routeFriend(player, character, humanoid)
+            if not player.Parent or player.Character ~= character or humanoid.Health <= 0 then
+                return
+            end
+        end
+        -- Resolve after the root and friendship waits so a release, team change or reassignment cannot
         -- send this character to a stale session. Nothing below yields before PivotTo.
         local assignedSpawn, assignedPlot = Spawn.GetAssignedSpawn(player)
         if assignedSpawn then
             character:PivotTo(assignedSpawn)
             root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
         elseif not assignedPlot then
-            local plot, marker = availableTarget(player)
+            local plot, marker = availableTarget(player, near)
             if spawnReservationByPlayer[player] ~= plot then
                 Spawn.ClearReservation(player)
                 if plot then

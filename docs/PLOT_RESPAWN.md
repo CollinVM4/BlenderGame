@@ -7,6 +7,11 @@ players' 25-second arrival reservations are respected. This never claims a plot.
 Only the first character can play the intro. Without an eligible marker the
 character keeps native placement and proceeds directly to the tutorial.
 
+On first arrival, a verified friend can join the host's team under the normal
+join rules. If that team is unavailable, the closest free, unreserved marker
+to the host takes priority over SpawnOrder. Resets use current membership or
+the ordinary free plot order and never retry the invitation.
+
 At startup and on insertion the server disables native spawning on the black
 hole decoration matching Model (named Model) > SpawnLocation (named SpawnLocation)
 with direct PointLight and Decal children. The light and decal remain intact.

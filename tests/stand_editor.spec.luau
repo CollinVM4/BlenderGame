@@ -479,6 +479,15 @@ services.RunService.Heartbeat:Fire(0.1)
 check(camera.CameraType == "Scriptable" and not gui.Enabled, "committed claim context starts camera intro")
 tweens[#tweens]:Finish()
 check(gui.Enabled, "initial claim opens same reusable editor")
+local invites = 0
+services.SocialService = {
+    CanSendGameInviteAsync = function(_, sender)
+        return sender == owner
+    end,
+    PromptGameInvite = function()
+        invites += 1
+    end,
+}
 for _, platform in { "mobile", "console" } do
     local submissions, waiting = 0, nil
     remote.InvokeServer = function()
@@ -498,6 +507,7 @@ for _, platform in { "mobile", "console" } do
     coroutine.resume(waiting)
     check(not gui.Enabled and box.Text == "Safe Name", platform .. " displays authoritative response")
     tweens[#tweens]:Finish()
+    check(invites == 0, "saving a stand never opens native invites")
     open()
 end
 controller.Close(true)

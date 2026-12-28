@@ -26,6 +26,7 @@ local services: { [string]: any } = {
     SprintService = require(script.Services.SprintService),
     TycoonService = require(script.Services.TycoonService),
     LockBaseService = require(script.Services.LockBaseService),
+    StandInviteService = require(script.Services.StandInviteService),
     InitialSpawnService = InitialSpawnService,
     PreTutorialIntroService = require(script.Services.PreTutorialIntroService),
     TutorialService = require(script.Services.TutorialService),
@@ -85,6 +86,7 @@ services.DiscoveryService.Init(services)
 services.MovementService.Init(services)
 services.SprintService.Init(services)
 services.PlayerDataService.BindRuntimeAuthority(services.TycoonService)
+services.StandInviteService.Init(services)
 services.InitialSpawnService.Init(services)
 services.TutorialService.Init(services)
 services.TycoonService.Init({
@@ -215,6 +217,7 @@ end
 services.JackedNoobService.Init(services)
 Players.PlayerRemoving:Connect(function(player)
     services.ProtectionService.RemovePlayer(player)
+    services.StandInviteService.RemovePlayer(player)
     services.InitialSpawnService.RemovePlayer(player)
     services.TasksService.RemovePlayer(player)
     services.TutorialService.RemovePlayer(player)

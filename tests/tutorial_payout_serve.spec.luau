@@ -12,11 +12,12 @@ customer.CalculateOrderPayout = function()
 end
 for _, case in
     {
+        -- The tutorial accepts a valid first cup even when it misses the Red request.
+        { Index = 1, Ingredients = { "Banana", "Banana", "Banana" }, Expected = 30000 },
         { Index = 1, Ingredients = { "Cherries", "Cherries", "Strawberry" }, Expected = 30000 },
         { Index = 2, Ingredients = { "Ice", "Ice", "Ice" }, Expected = 250 },
         { Index = 3, Ingredients = { "Hamburger", "Chili_Pepper", "Hamburger" }, Expected = 250 },
         { Index = 1, Ingredients = { "Cherries", "Banana", "Banana" }, Expected = 30000 },
-        { Index = 1, Ingredients = { "Banana", "Banana", "Banana" }, Expected = 30000 },
         { Index = 1, Ingredients = { "Cherries" }, Expected = 250 },
         { Index = 1, Ingredients = { "Cherries", "Cherries", "Strawberry" }, Expected = 250, Normal = true },
     }
@@ -48,6 +49,7 @@ do
     table.clear(presentation)
     cup = { Ingredients = table.clone(case.Ingredients), BlendId = "floor-cup" }
     setup(customer.Serve(owner, model), "serve floor case")
+    check(inviteOffers == 1, "first accepted tutorial sale offers an invite once across repeat sales")
     check(
         data.GetCash(owner) == before + case.Expected,
         "only valid first tutorial deliveries receive the payout floor"

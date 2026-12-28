@@ -1881,6 +1881,11 @@ function CustomerService.Serve(player: Player, expectedModel: Model?, context: a
         end
         deps.TycoonService.CreditTransaction(transaction, payout)
     end
+    -- The tutorial accepts a valid first delivery even when the recipe misses Red.
+    local acceptedSale = success or (record.TutorialIndex == 1 and record.TutorialOrderComplete)
+    if acceptedSale and not freeloader and payout > 0 and deps.StandInviteService then
+        deps.StandInviteService.Offer(player, transaction)
+    end
     if deps.TasksService then
         -- Task completion accepts every valid rated cup, including C/D.
         -- Order fulfillment and its ordinary payout/reaction stay independent.

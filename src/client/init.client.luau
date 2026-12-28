@@ -5,6 +5,7 @@ end)
 -- Mobile input and inventory UI subscribe before unrelated controllers can yield.
 for _, controller in
     {
+        script.Controllers.StandInviteController,
         script.Controllers.SprintController,
         script.Controllers.CarryInputController,
         script.Controllers.HotbarController,

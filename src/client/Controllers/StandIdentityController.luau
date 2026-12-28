@@ -65,6 +65,12 @@ local function restore(sequence: Sequence)
         else sequence.CameraType
 end
 
+local function ownsPlot(plot: Instance, sessionId: string): boolean
+    return player:GetAttribute("PlotSessionId") == sessionId
+        and plot:GetAttribute("PlotSessionId") == sessionId
+        and plot:GetAttribute("OwnerUserId") == player.UserId
+end
+
 function Controller.Close(immediate: boolean?)
     version += 1
     local token = version
@@ -100,12 +106,6 @@ function Controller.Close(immediate: boolean?)
         current = nil
         restore(sequence)
     end)
-end
-
-local function ownsPlot(plot: Instance, sessionId: string): boolean
-    return player:GetAttribute("PlotSessionId") == sessionId
-        and plot:GetAttribute("PlotSessionId") == sessionId
-        and plot:GetAttribute("OwnerUserId") == player.UserId
 end
 
 local function setLocalSign(plot: Instance, text: string)
@@ -224,7 +224,9 @@ function Controller.OpenNameEditor(plot: Instance)
         local saved = ownerName
         local publicName = tostring(plot:GetAttribute("StandName") or "")
         ui.Box.PlaceholderText = publicName
-        ui.Box.Text = if saved and saved.Plot == plot and saved.SessionId == sequence.Context.PlotSessionId
+        ui.Box.Text = if saved
+                and saved.Plot == plot
+                and saved.SessionId == sequence.Context.PlotSessionId
             then saved.Text
             else Config.Normalize(publicName) or ""
         ui.Status.Text, ui.Save.Text = "you can rename at anytime in settings.", "SAVE"

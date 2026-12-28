@@ -187,6 +187,7 @@ SUITES = {
     "player-head-blender-visual": ("presentation", ("player_head_blender_visual.spec.luau",)),
     "player-head-visual": ("integration", ("player_head_visual.spec.luau",)),
     "player-head": ("integration", ("fixtures/smoothie.luau", "player_head.spec.luau")),
+    "stand-invite": ("presentation", ("stand_invite.spec.luau",)),
     "stand-editor": ("presentation", ("fixtures/stand_graphemes.luau", "stand_editor.spec.luau")),
     "stand-identity": ("integration", ("fixtures/smoothie.luau", "fixtures/stand_graphemes.luau", "stand_identity.spec.luau")),
     "stand-sign": ("presentation", ("stand_sign.spec.luau",)),
@@ -304,6 +305,7 @@ sources["CustomerOrderController"] = (ROOT / "src/client/Controllers/CustomerOrd
 sources["CarryInputController"] = (ROOT / "src/client/Controllers/CarryInputController.luau").read_text(encoding="utf-8")
 sources["IngredientHoldController"] = (ROOT / "src/client/Controllers/IngredientHoldController.luau").read_text(encoding="utf-8")
 sources["SessionInteractionController"] = (ROOT / "src/client/Controllers/SessionInteractionController.luau").read_text(encoding="utf-8")
+sources["StandInviteController"] = (ROOT / "src/client/Controllers/StandInviteController.luau").read_text(encoding="utf-8")
 sources["StandIdentityController"] = (ROOT / "src/client/Controllers/StandIdentityController.luau").read_text(encoding="utf-8")
 sources["StandNameEditor"] = (ROOT / "src/client/UI/StandNameEditor.luau").read_text(encoding="utf-8")
 sources["PanelManager"] = (ROOT / "src/client/UI/PanelManager.luau").read_text(encoding="utf-8")
