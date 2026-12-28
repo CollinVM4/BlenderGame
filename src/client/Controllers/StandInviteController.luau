@@ -5,6 +5,7 @@ local Input = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Style = require(Shared.Constants.DialogueTextStyle)
 local Notifications = require(script.Parent.Parent.UI.MenuNotifications)
+local Registry = require(script.Parent.Parent.UI.UIRegistry)
 local player = Players.LocalPlayer
 local Controller = {}
 local offered = false
@@ -37,9 +38,13 @@ local function show(plot: Instance, session: string, data: string)
         return
     end
 
+    local playerGui = player:FindFirstChildOfClass("PlayerGui")
+    if not playerGui then
+        return
+    end
     local gui = Instance.new("ScreenGui")
     gui.Name = "StandInvite"
-    gui.DisplayOrder = 16
+    gui.Enabled = true
     gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
     local card = Instance.new("Frame")
     local touch = Input.PreferredInput == Enum.PreferredInput.Touch
@@ -88,43 +93,47 @@ local function show(plot: Instance, session: string, data: string)
 
     local connections: { RBXScriptConnection } = {}
     local remaining = 12
-    local shownAt = 0
+    local shownAt: number? = nil
     local revision = 0
-    gui.Enabled = false
-    local function reveal()
-        if not gui.Parent or Notifications.IsOpen("Upgrades") then
+    -- ScreenGuis stack by DisplayOrder. Keep the card mounted even when covered.
+    local function updateLayer()
+        local covered = Notifications.IsOpen("Upgrades")
+        if not covered and shownAt then
             return
         end
+        revision += 1
+        invite.Interactable, later.Interactable = not covered, not covered
+        invite.Selectable, later.Selectable = not covered, not covered
+        if covered then
+            local order = -1
+            for _, desktop in Registry.Desktops(playerGui) do
+                local root = Registry.ActiveRoot(desktop, playerGui)
+                if root then
+                    order = math.min(order, root.DisplayOrder - 1)
+                end
+            end
+            gui.DisplayOrder = order
+            if shownAt then
+                remaining -= os.clock() - shownAt
+                shownAt = nil
+            end
+            return
+        end
+
+        gui.DisplayOrder = 16
         if not eligible() or remaining <= 0 then
             gui:Destroy()
             return
         end
-        shownAt = os.clock()
-        gui.Enabled = true
         local token = revision
+        shownAt = os.clock()
         task.delay(remaining, function()
             if revision == token and gui.Parent then
                 gui:Destroy()
             end
         end)
     end
-
-    -- Count only visible reading time. Reopening Upgrades cancels a pending reveal.
-    local stopWatching = Notifications.OnChanged("Upgrades", function()
-        revision += 1
-        if gui.Enabled then
-            remaining -= os.clock() - shownAt
-            gui.Enabled = false
-        end
-        if not Notifications.IsOpen("Upgrades") then
-            local token = revision
-            task.delay(1, function()
-                if revision == token then
-                    reveal()
-                end
-            end)
-        end
-    end)
+    local stopWatching = Notifications.OnChanged("Upgrades", updateLayer)
     gui.Destroying:Connect(function()
         stopWatching()
         for _, connection in connections do
@@ -146,9 +155,13 @@ local function show(plot: Instance, session: string, data: string)
     end
     table.insert(connections, player:GetAttributeChangedSignal("PlotSessionId"):Connect(refresh))
     table.insert(connections, player.CharacterRemoving:Connect(dismiss))
-    later.Activated:Connect(dismiss)
+    later.Activated:Connect(function()
+        if later.Interactable then
+            dismiss()
+        end
+    end)
     invite.Activated:Connect(function()
-        if not gui.Enabled or Notifications.IsOpen("Upgrades") then
+        if not invite.Interactable then
             return
         end
         if not gui.Parent or not eligible() then
@@ -163,8 +176,8 @@ local function show(plot: Instance, session: string, data: string)
         end)
         options:Destroy()
     end)
-    gui.Parent = player:FindFirstChildOfClass("PlayerGui")
-    reveal()
+    gui.Parent = playerGui
+    updateLayer()
 end
 
 function Controller.Init()

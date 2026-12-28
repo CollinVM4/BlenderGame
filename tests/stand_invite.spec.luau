@@ -55,13 +55,12 @@ local function menu(value)
         changed()
     end
 end
-local timeout, duration, resume
+local desktop = instance("ScreenGui")
+desktop.Name = "Be a Blender! Desktop"
+desktop.Enabled, desktop.DisplayOrder, desktop.Parent = true, -3, gui
+local timeout, duration
 env.task.delay = function(seconds, callback)
-    if seconds == 1 then
-        resume = callback
-    else
-        duration, timeout = seconds, callback
-    end
+    duration, timeout = seconds, callback
 end
 local function open()
     cache.StandInviteController = nil
@@ -81,24 +80,23 @@ local function click(copy)
 end
 menu(true)
 local card = open()
-check(card and not card.Enabled and not timeout, "no card or countdown over Upgrades")
+check(card and card.Enabled and card.DisplayOrder < desktop.DisplayOrder, "invite renders behind open Upgrades")
+check(not timeout, "the card cannot expire while covered")
 menu(false)
-local stale = resume
-menu(true)
-stale()
-check(not card.Enabled, "reopening during the grace period prevents a flash")
-menu(false)
-resume()
-check(card.Enabled and duration == 12, "full read time after closing Upgrades")
+check(card.Enabled and card.DisplayOrder == 16 and duration == 12, "closing restores the full offer immediately")
 now += 4
+desktop.DisplayOrder = 0
 menu(true)
 click("Invite a Friend")
-check(not card.Enabled and prompts == 0, "opening Upgrades hides the card and blocks queued clicks")
+click("Maybe Later")
+check(
+    card.Enabled and card.Parent and card.DisplayOrder < desktop.DisplayOrder and prompts == 0,
+    "covered card stays behind the menu and ignores clicks"
+)
 local oldTimeout = timeout
 menu(false)
-resume()
 oldTimeout()
-check(card.Enabled and card.Parent and duration == 8, "only visible seconds count")
+check(card.DisplayOrder == 16 and card.Parent and duration == 8, "same card resumes with remaining time")
 timeout()
 check(not card.Parent and not changed, "timeout also releases the menu observer")
 menu(true)
