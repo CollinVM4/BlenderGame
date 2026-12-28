@@ -5,7 +5,25 @@ local spawnReservationByPlot: { [Instance]: Player } = {}
 local spawnReservationByPlayer: { [Player]: Instance } = {}
 local claimHintPlotByPlayer: { [Player]: Instance } = {}
 local attempted: { [Player]: boolean } = {}
-local function availableTarget(player: Player): Instance?
+-- The black hole decal carrier is a real SpawnLocation. Keep its visuals but
+-- exclude it from Roblox's native spawn selection before character routing.
+function Spawn.DisableDecorativeSpawn(item: Instance)
+    local pad = if item:IsA("PointLight") or item:IsA("Decal") then item.Parent else item
+    if
+        pad
+        and pad:IsA("SpawnLocation")
+        and pad.Name == "SpawnLocation"
+        and pad.Parent
+        and pad.Parent:IsA("Model")
+        and pad.Parent.Name == "Model"
+        and pad:FindFirstChildOfClass("PointLight")
+        and pad:FindFirstChildOfClass("Decal")
+    then
+        pad.Enabled = false
+    end
+end
+
+local function availableTarget(player: Player): (Instance?, Attachment?)
     for _, plot in deps.TycoonService.GetOrderedPlots() do
         local identity = plot:FindFirstChild("PlotIdentity")
         local marker = if identity then identity:FindFirstChild("PlayerSpawnOrigin") else nil
@@ -15,10 +33,10 @@ local function availableTarget(player: Player): Instance?
             and marker
             and marker:IsA("Attachment")
         then
-            return plot
+            return plot, marker
         end
     end
-    return nil
+    return nil, nil
 end
 function Spawn.Init(services: any)
     deps = services
@@ -86,7 +104,7 @@ end
 
 function Spawn.ApplyCharacter(player: Player, character: Model, onPlaced: (() -> ())?)
     local firstArrival = not attempted[player]
-    attempted[player] = true -- Only unclaimed tutorial routing is limited to the first character.
+    attempted[player] = true -- Only the intro is limited to the first character.
     task.spawn(function()
         local root = character:WaitForChild("HumanoidRootPart", 10)
         local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -106,36 +124,32 @@ function Spawn.ApplyCharacter(player: Player, character: Model, onPlaced: (() ->
         if assignedSpawn then
             character:PivotTo(assignedSpawn)
             root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-        elseif not assignedPlot and firstArrival then
-            local landing = root.CFrame
-            local arrivalPlot: Instance? = nil
-            for _, plot in deps.TycoonService.GetOrderedPlots() do
-                local identity = plot:FindFirstChild("PlotIdentity")
-                local marker = if identity then identity:FindFirstChild("PlayerSpawnOrigin") else nil
-                if
-                    deps.TycoonService.IsPlotAvailable(plot)
-                    and not spawnReservationByPlot[plot]
-                    and marker
-                    and marker:IsA("Attachment")
-                then
+        elseif not assignedPlot then
+            local plot, marker = availableTarget(player)
+            if spawnReservationByPlayer[player] ~= plot then
+                Spawn.ClearReservation(player)
+                if plot then
                     spawnReservationByPlot[plot], spawnReservationByPlayer[player] = player, plot
-                    claimHintPlotByPlayer[player] = plot
-                    local target = Instance.new("ObjectValue")
-                    target.Name, target.Value, target.Parent = "TutorialSpawnTarget", plot, player
-                    -- Attachment specifies HRP, whereas PivotTo specifies the model pivot.
-                    landing, arrivalPlot = marker.WorldCFrame, plot
-                    character:PivotTo(landing * root.CFrame:ToObjectSpace(character:GetPivot()))
-                    root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
                     task.delay(25, function()
                         if spawnReservationByPlayer[player] == plot then
                             Spawn.ClearReservation(player, true)
                         end
                     end)
-                    break
                 end
             end
-            if deps.PreTutorialIntroService then
-                deps.PreTutorialIntroService.Play(player, character, humanoid, root, landing, arrivalPlot)
+            if plot and marker then
+                claimHintPlotByPlayer[player] = plot
+                local target = player:FindFirstChild("TutorialSpawnTarget") or Instance.new("ObjectValue")
+                if target:IsA("ObjectValue") then
+                    target.Name, target.Value, target.Parent = "TutorialSpawnTarget", plot, player
+                end
+                -- Attachment specifies HRP, whereas PivotTo specifies the model pivot.
+                local landing = marker.WorldCFrame
+                character:PivotTo(landing * root.CFrame:ToObjectSpace(character:GetPivot()))
+                root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+                if firstArrival and deps.PreTutorialIntroService then
+                    deps.PreTutorialIntroService.Play(player, character, humanoid, root, landing, plot)
+                end
             end
         end
         if onPlaced and humanoid.Health > 0 and player.Character == character and player.Parent then
