@@ -1,9 +1,17 @@
 # Assigned plot respawns
 
 The existing server bootstrap calls InitialSpawnService.ApplyCharacter for every
-CharacterAdded event, including automatic respawns and manual resets. Previously,
-the service consumed one attempt per player and skipped assigned players entirely.
-Only the unclaimed first-arrival tutorial route now uses that one-time limit.
+CharacterAdded event, including automatic respawns and manual resets. Unassigned players use the first available plot with a valid
+PlotIdentity.PlayerSpawnOrigin attachment in SpawnOrder on each spawn. Other
+players' 25-second arrival reservations are respected. This never claims a plot.
+Only the first character can play the intro. Without an eligible marker the
+character keeps native placement and proceeds directly to the tutorial.
+
+At startup and on insertion the server disables native spawning on the black
+hole decoration matching Model (named Model) > SpawnLocation (named SpawnLocation)
+with direct PointLight and Decal children. The light and decal remain intact.
+Keep Enabled off in Studio if renaming the decoration. Use a distinct model name
+for intentional spawn pads with both children.
 
 After HumanoidRootPart is ready, TycoonService.GetPlot resolves the current active
 session for both owners and teammates. There is no additional ownership registry.
@@ -13,9 +21,7 @@ axis. Facing follows the attachment, and assembly velocities are cleared.
 
 Membership is resolved after waiting; there are no further yields before the
 teleport. Removed players, obsolete characters, dead characters and missing roots
-are skipped. Missing or invalid markers retain default placement. Unclaimed
-respawns retain Roblox's default placement; the existing first-arrival tutorial
-placement and reservations are preserved. Death timing, fall damage, session
+are skipped. Missing or invalid markers retain default placement. Death timing, fall damage, session
 ownership, character physics and ragdoll recovery are unchanged.
 
 ## Validation
@@ -24,8 +30,7 @@ Run the initial-spawn, plot-player-flow and fall-damage suites with
  tests/run_state_tests.py and the Luau CLI. Respawn-specific contracts live in
  tests/initial_spawn.spec.luau: repeated owner deaths, teammate resets, attachment
 world position/facing, release and reassignment during root loading, stale/dead
-characters, missing roots/markers and unclaimed fallback. These three suites,
-focused Roblox-aware typecheck, StyLua and Rojo build pass.
+characters, missing roots/markers and unclaimed fallback.
 
 ## Studio smoke checks
 
@@ -43,9 +48,12 @@ With two clients:
    assigned plot. Also reset while ragdolled and check the new rig recovers normally.
 3. Leave or kick a teammate while dead, then claim a different plot before respawn.
    The next character should use the new plot. Release a session without assigning
-   another plot and confirm default spawn behavior.
-4. Reset an unclaimed player after their first arrival. Confirm normal lobby/default
-   spawn behavior and no new tutorial teleport or automatic claim.
+   another plot and confirm the next available marker is used.
+4. Reset an unclaimed player after their first arrival. Have a second client
+   claim the original plot first. Confirm the reset uses the next free plot
+   without replaying the intro or automatically claiming it.
+5. Check that the black hole pad is disabled on the server and its visuals
+   remain visible. With all plots taken, check that no intro starts there.
 
 CLI doubles do not validate Roblox death/reset timing, physical landing, avatar
 loading or multiplayer replication. These Studio playtests remain manual acceptance
