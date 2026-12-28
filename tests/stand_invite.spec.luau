@@ -35,32 +35,10 @@ services.SocialService = {
         end
     end,
 }
-local upgradesOpen = false
-local changed
-cache.MenuNotifications = {
-    IsOpen = function(id)
-        return id == "Upgrades" and upgradesOpen
-    end,
-    OnChanged = function(id, callback)
-        setup(id == "Upgrades", "observe the upgrades menu")
-        changed = callback
-        return function()
-            changed = nil
-        end
-    end,
-}
-local function menu(value)
-    upgradesOpen = value
-    if changed then
-        changed()
-    end
-end
-local desktop = instance("ScreenGui")
-desktop.Name = "Be a Blender! Desktop"
-desktop.Enabled, desktop.DisplayOrder, desktop.Parent = true, -3, gui
-local timeout, duration
+local timeout
 env.task.delay = function(seconds, callback)
-    duration, timeout = seconds, callback
+    setup(seconds == 12, "read time")
+    timeout = callback
 end
 local function open()
     cache.StandInviteController = nil
@@ -78,34 +56,6 @@ local function click(copy)
     end
     error("missing button " .. copy)
 end
-menu(true)
-local card = open()
-check(card and card.Enabled and card.DisplayOrder < desktop.DisplayOrder, "invite renders behind open Upgrades")
-check(not timeout, "the card cannot expire while covered")
-menu(false)
-check(card.Enabled and card.DisplayOrder == 16 and duration == 12, "closing restores the full offer immediately")
-now += 4
-desktop.DisplayOrder = 0
-menu(true)
-click("Invite a Friend")
-click("Maybe Later")
-check(
-    card.Enabled and card.Parent and card.DisplayOrder < desktop.DisplayOrder and prompts == 0,
-    "covered card stays behind the menu and ignores clicks"
-)
-local oldTimeout = timeout
-menu(false)
-oldTimeout()
-check(card.DisplayOrder == 16 and card.Parent and duration == 8, "same card resumes with remaining time")
-timeout()
-check(not card.Parent and not changed, "timeout also releases the menu observer")
-menu(true)
-local pending = open()
-plot:SetAttribute("JoinMode", "Closed")
-plot:GetAttributeChangedSignal("JoinMode"):Fire()
-menu(false)
-check(not pending.Parent and not changed, "no stale offer after the stand closes")
-plot:SetAttribute("JoinMode", "Open")
 check(open() and prompts == 0, "offer does not open native picker")
 click("Maybe Later")
 event.OnClientEvent:Fire(plot, "session", "ticket")
