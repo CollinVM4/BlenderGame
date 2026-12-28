@@ -4,6 +4,7 @@ local Social = game:GetService("SocialService")
 local Input = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Style = require(Shared.Constants.DialogueTextStyle)
+local Notifications = require(script.Parent.Parent.UI.MenuNotifications)
 local player = Players.LocalPlayer
 local Controller = {}
 local offered = false
@@ -86,7 +87,46 @@ local function show(plot: Instance, session: string, data: string)
     invite.NextSelectionRight, later.NextSelectionLeft = later, invite
 
     local connections: { RBXScriptConnection } = {}
+    local remaining = 12
+    local shownAt = 0
+    local revision = 0
+    gui.Enabled = false
+    local function reveal()
+        if not gui.Parent or Notifications.IsOpen("Upgrades") then
+            return
+        end
+        if not eligible() or remaining <= 0 then
+            gui:Destroy()
+            return
+        end
+        shownAt = os.clock()
+        gui.Enabled = true
+        local token = revision
+        task.delay(remaining, function()
+            if revision == token and gui.Parent then
+                gui:Destroy()
+            end
+        end)
+    end
+
+    -- Count only visible reading time. Reopening Upgrades cancels a pending reveal.
+    local stopWatching = Notifications.OnChanged("Upgrades", function()
+        revision += 1
+        if gui.Enabled then
+            remaining -= os.clock() - shownAt
+            gui.Enabled = false
+        end
+        if not Notifications.IsOpen("Upgrades") then
+            local token = revision
+            task.delay(1, function()
+                if revision == token then
+                    reveal()
+                end
+            end)
+        end
+    end)
     gui.Destroying:Connect(function()
+        stopWatching()
         for _, connection in connections do
             connection:Disconnect()
         end
@@ -108,6 +148,9 @@ local function show(plot: Instance, session: string, data: string)
     table.insert(connections, player.CharacterRemoving:Connect(dismiss))
     later.Activated:Connect(dismiss)
     invite.Activated:Connect(function()
+        if not gui.Enabled or Notifications.IsOpen("Upgrades") then
+            return
+        end
         if not gui.Parent or not eligible() then
             dismiss()
             return
@@ -121,7 +164,7 @@ local function show(plot: Instance, session: string, data: string)
         options:Destroy()
     end)
     gui.Parent = player:FindFirstChildOfClass("PlayerGui")
-    task.delay(12, dismiss)
+    reveal()
 end
 
 function Controller.Init()
